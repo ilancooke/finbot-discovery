@@ -12,7 +12,7 @@ The notification contains references, not document bytes.
 
 ### Envelope
 
-All fields below are required.
+All fields below are required except `discovered_at`.
 
 | Field | Type | Contract |
 | --- | --- | --- |
@@ -25,12 +25,19 @@ All fields below are required.
 | `company_name` | String | Reviewed upstream company name, frozen with the snapshot |
 | `form_type` | String | Original SEC form, retaining amendment suffix when present |
 | `filed_at` | UTC timestamp string | Canonical SEC acceptance time |
+| `discovered_at` | Optional UTC timestamp string | First canonical Finbot observation of the filing on EDGAR; not SEC publication time |
 | `ready_at` | UTC timestamp string | First durable completion of this stored snapshot |
 | `primary_artifact_id` | String | Primary report's identity, present exactly once in `artifacts` |
 | `artifacts` | Array of objects | Nonempty complete selected manifest, sorted by `artifact_id` |
 
 Use normalized UTC timestamps in `YYYY-MM-DDTHH:MM:SS.ffffffZ` form so equivalent
 timestamps have one representation for snapshot hashing.
+
+Newly created notifications include the durable parent filing's `discovered_at`,
+with `filed_at <= discovered_at <= ready_at`. Omit it when absent in historical
+saved notifications; explicit null is invalid. Do not use artifact discovery,
+publication/retry time or readiness as a substitute. Saved payloads remain byte
+identical across retries, including older payloads without discovery metadata.
 
 ### Artifact entries
 
@@ -88,7 +95,7 @@ primary_artifact_id, artifacts
 Include every artifact field present in the manifest. Sort artifact entries by
 their case-sensitive `artifact_id`; sort all JSON object keys, use no insignificant
 whitespace, emit Unicode as UTF-8 and preserve original string case. Normalize
-timestamps before hashing. Exclude `ready_at`, `snapshot_id`, the SNS/SQS wrapper
+timestamps before hashing. Exclude `discovered_at`, `ready_at`, `snapshot_id`, the SNS/SQS wrapper
 and other transport metadata.
 
 Equivalent input produces the same identity regardless of notification retries
@@ -157,6 +164,17 @@ attachments still need explicit recovery. Already completed historical filings a
 not automatically republished simply because this release starts.
 
 ## Bounds and rollout
+
+### Discovery timestamp addition
+
+The optional `discovered_at` is timing metadata outside the snapshot hash; schema
+version 1.0 and snapshot identity stay unchanged. Consumers with strict field
+validation must accept it before this producer sends it. Release notifications
+first, earnings second, and filings last, using each package's existing release
+workflow. Existing saved FilingReady events are never enriched, reopened or
+republished. No historical replay, extraction rerun, notification resend, state
+migration, new AWS resource or permission is needed. This local change is prepared;
+cloud release remains a separately authorized operation.
 
 The complete UTF-8 notification is bounded to 256 KiB before saving/publishing;
 DynamoDB records retain the existing 400-KB validation. A manifest that exceeds a

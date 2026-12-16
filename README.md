@@ -19,6 +19,12 @@ See [architecture and contracts](docs/ARCHITECTURE.md),
 short dated verification record; [BACKLOG](docs/BACKLOG.md) tracks remaining
 operational observations and deferred work.
 
+Prepared discovery timing update: new `FilingReady` payloads include optional
+`discovered_at` from the durable filing's first observation. This is Finbot's
+observation time, not SEC publication time. Release notifications, then earnings,
+then filings. Existing saved payloads and emails are preserved; no replay or resend.
+See [the contract and rollout](docs/FILING_READY.md#discovery-timestamp-addition).
+
 
 ## Co-registrant index and Exhibit 99 handling
 

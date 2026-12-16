@@ -44,6 +44,17 @@ owners; do not change the baseline variable to each GitHub-created revision.
 
 ## FilingReady rollout
 
+### Discovery timestamp addition (prepared)
+
+Release notifications compatibility/formatting first, earnings passthrough second,
+and this producer last. The optional `discovered_at` carries the first canonical
+filing observation and does not change snapshot hashing. Follow the
+[contract rollout](FILING_READY.md#discovery-timestamp-addition). Preserve current
+consumption, cutoffs, histories and immutable saved payloads. No historical replay,
+reprocessing, email resend, new permissions or resource changes are required.
+Use hosted CI for the production image checks/release; deployment still requires
+separate explicit cloud authorization.
+
 ### Raster encoding compatibility update (2026-12-05)
 
 First release the notifications schema accepting preparation v1/v2, then deploy

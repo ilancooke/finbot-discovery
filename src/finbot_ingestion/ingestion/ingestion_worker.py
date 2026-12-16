@@ -180,6 +180,8 @@ class IngestionWorker:
                         raise RepositoryConflict(str(exc)) from exc
                     if current.snapshot_id != event.snapshot_id:
                         raise RepositoryConflict("stored filing disagrees with saved notification")
+                    if event.discovered_at is not None and event.discovered_at != current.discovered_at:
+                        raise RepositoryConflict("stored discovery disagrees with saved notification")
                     await self.publisher.publish_filing_ready(event)
                     at = self.control.now()
                     await self.control.checkpoint(lambda: self.filings.mark_ready_published(

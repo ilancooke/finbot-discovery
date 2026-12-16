@@ -55,6 +55,7 @@ class FilingReady:
     ready_at: datetime
     primary_artifact_id: str
     artifacts: tuple[ReadyArtifact, ...]
+    discovered_at: datetime | None = None
     snapshot_id: str = field(init=False)
     event_type: str = field(default="filing.ready", init=False)
     schema_version: str = field(default="1.0", init=False)
@@ -67,6 +68,10 @@ class FilingReady:
             raise ValueError("company_name must be nonempty")
         for name in ("filed_at", "ready_at"):
             object.__setattr__(self, name, utc_datetime(getattr(self, name), name))
+        if self.discovered_at is not None:
+            object.__setattr__(self, "discovered_at", utc_datetime(self.discovered_at, "discovered_at"))
+            if not self.filed_at <= self.discovered_at <= self.ready_at:
+                raise ValueError("discovered_at must be between acceptance and readiness")
         if not all(isinstance(child, ReadyArtifact) for child in self.artifacts):
             raise ValueError("artifacts must contain ReadyArtifact entries")
         children = tuple(sorted(self.artifacts, key=lambda child: child.artifact_id))
@@ -85,7 +90,8 @@ class FilingReady:
 
     def to_dict(self):
         return {**self.manifest(), "event_type": self.event_type, "schema_version": self.schema_version,
-                "snapshot_id": self.snapshot_id, "ready_at": timestamp(self.ready_at)}
+                "snapshot_id": self.snapshot_id, "ready_at": timestamp(self.ready_at),
+                **({"discovered_at": timestamp(self.discovered_at)} if self.discovered_at is not None else {})}
 
     def to_json(self):
         return canonical_json(self.to_dict())
@@ -98,6 +104,10 @@ class FilingReady:
         snapshot_id = value.pop("snapshot_id")
         for name in ("filed_at", "ready_at"):
             value[name] = datetime.fromisoformat(value[name])
+        if "discovered_at" in value:
+            if not isinstance(value["discovered_at"], str):
+                raise ValueError("discovered_at must be omitted or a UTC timestamp")
+            value["discovered_at"] = datetime.fromisoformat(value["discovered_at"])
         value["artifacts"] = tuple(ReadyArtifact(**child) for child in value["artifacts"])
         event = cls(**value)
         if event.snapshot_id != snapshot_id or event.to_json() != message:
@@ -118,5 +128,6 @@ class FilingReady:
                 document_type=artifact.document_type, content_type=artifact.content_type))
         return cls(filing_id=filing.accession_number, cik=filing.company_cik, ticker=filing.ticker,
             company_name=company_name, form_type=filing.form_type, filed_at=filing.filed_at,
+            discovered_at=filing.discovered_at,
             ready_at=ready_at, primary_artifact_id=artifact_identity(filing.accession_number, primary_document_name),
             artifacts=tuple(children))

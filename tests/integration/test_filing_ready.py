@@ -18,8 +18,8 @@ from tests.support.dynamodb import ACCESSION, NOW, make_artifact, make_filing
 from tests.support.ingestion import run
 
 
-async def package(system):
-    filing = make_filing(primary_document_name="Primary.htm")
+async def package(system, *, discovered_at=NOW):
+    filing = make_filing(primary_document_name="Primary.htm", discovered_at=discovered_at)
     children = tuple(make_artifact(name) for name in ("Primary.htm", "release.htm", "supplement.pdf"))
     await system.db.filings.create_if_absent(filing)
     await PackageCheckpoint(system.db.filings, system.db.artifacts).persist(filing, children,
@@ -33,7 +33,7 @@ def events(system):
 
 def test_three_files_emit_one_event_only_after_every_file_is_stored(system):
     async def scenario():
-        _, children = await package(system)
+        _, children = await package(system, discovered_at=NOW - timedelta(seconds=2))
         worker = system.worker()
         await worker.process_artifact(children[1].artifact_id)
         await worker.process_artifact(children[0].artifact_id)
@@ -44,6 +44,8 @@ def test_three_files_emit_one_event_only_after_every_file_is_stored(system):
         await worker.process_artifact(children[2].artifact_id)
         notification, = events(system)
         assert notification["event_type"] == "filing.ready"
+        # Use the parent filing observation, not the later artifact discovery.
+        assert notification["discovered_at"] == "2026-10-08T19:59:58.000000Z"
         assert notification["primary_artifact_id"] == children[0].artifact_id
         assert [child["artifact_id"] for child in notification["artifacts"]] == sorted(child.artifact_id for child in children)
         for entry in notification["artifacts"]:
@@ -66,6 +68,38 @@ def test_failed_selected_file_prevents_partial_filing_event(system):
         await RecoveryService(system.worker()).run_pass()
         assert not events(system)
         assert (await system.db.filings.get_checkpoint(ACCESSION)).ready_snapshot_id is None
+    run(scenario())
+
+
+def test_saved_historical_notification_is_published_without_enrichment(system):
+    async def scenario():
+        filing, children = await package(system)
+        worker = system.worker()
+        for child in children:
+            await worker._store_artifact(child.artifact_id)
+        stored = [await system.db.artifacts.get(child.artifact_id) for child in children]
+        event = replace(FilingReady.from_artifacts(filing, stored,
+            primary_document_name="Primary.htm", company_name="Apple", ready_at=NOW), discovered_at=None)
+        await system.db.filings.save_ready_event(event)
+        assert await worker.publish_filing(ACCESSION) == Outcome.COMPLETE
+        assert events(system) == [event.to_dict()]
+        assert 'discovered_at' not in events(system)[0]
+    run(scenario())
+
+
+def test_saved_discovery_must_match_canonical_filing(system):
+    from finbot_ingestion.repositories.errors import RepositoryConflict
+
+    async def scenario():
+        filing, children = await package(system)
+        worker = system.worker()
+        for child in children:
+            await worker._store_artifact(child.artifact_id)
+        stored = [await system.db.artifacts.get(child.artifact_id) for child in children]
+        event = FilingReady.from_artifacts(filing, stored,
+            primary_document_name="Primary.htm", company_name="Apple", ready_at=NOW)
+        with pytest.raises(RepositoryConflict, match="canonical filing discovery"):
+            await system.db.filings.save_ready_event(replace(event, discovered_at=NOW - timedelta(seconds=1)))
     run(scenario())
 
 

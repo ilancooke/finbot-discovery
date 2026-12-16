@@ -167,6 +167,8 @@ class DynamoDBFilingRepository(DynamoDBRepository):
                     or (event.cik, event.ticker, event.form_type, event.filed_at, event.company_name) !=
                        (filing.company_cik, filing.ticker, filing.form_type, filing.filed_at, filing.company_name)):
                 raise RepositoryConflict("notification disagrees with canonical filing selection")
+            if event.discovered_at is not None and event.discovered_at != filing.discovered_at:
+                raise RepositoryConflict("notification disagrees with canonical filing discovery")
             if progress.ready_snapshot_id is not None:
                 if progress.ready_snapshot_id != event.snapshot_id:
                     raise RepositoryConflict("filing already has a different ready snapshot")

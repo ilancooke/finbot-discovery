@@ -23,6 +23,7 @@ def test_manifest_identity_and_canonical_wire_encoding():
     assert payload['event_type'] == 'filing.ready' and payload['schema_version'] == '1.0'
     assert payload['filed_at'] == '2026-10-08T19:59:50.000000Z'
     assert payload['ready_at'] == '2026-10-08T20:00:00.000000Z'
+    assert payload['discovered_at'] == '2026-10-08T20:00:00.000000Z'
     assert payload['artifacts'][0] == dict(artifact_id=ACCESSION + '/Primary.htm', filename='Primary.htm',
         s3_uri='s3://artifacts/AAPL/Primary.htm', size_bytes=3)
     assert payload['snapshot_id'] == '29329bd911d01c5b947a0fed704928e364944b0d8f3590e8a5f87fc88779ba1e'
@@ -35,10 +36,21 @@ def test_manifest_identity_and_canonical_wire_encoding():
     assert FilingReady.from_json(event.to_json()) == event
 
 
+def test_discovery_is_optional_timing_metadata_outside_snapshot_identity():
+    event = ready()
+    historical = replace(event, discovered_at=None)
+    assert 'discovered_at' not in historical.to_dict()
+    assert historical.snapshot_id == event.snapshot_id
+    assert FilingReady.from_json(historical.to_json()) == historical
+    assert replace(event, discovered_at=NOW - timedelta(seconds=1)).snapshot_id == event.snapshot_id
+
+
 @pytest.mark.parametrize('change', [
     {'artifacts': ()}, {'artifacts': (ready().artifacts[0],) * 2},
     {'primary_artifact_id': ACCESSION + '/missing.htm'}, {'company_name': ''},
     {'ready_at': NOW.replace(tzinfo=None)}, {'filing_id': '0000320193-26-000002'},
+    {'discovered_at': NOW.replace(tzinfo=None)},
+    {'discovered_at': NOW - timedelta(seconds=11)}, {'discovered_at': NOW + timedelta(seconds=1)},
 ])
 def test_invalid_filing_notifications_are_rejected(change):
     with pytest.raises(ValueError):
@@ -50,6 +62,14 @@ def test_invalid_filing_notifications_are_rejected(change):
 def test_saved_notification_requires_known_schema_and_matching_hash(field, value):
     payload = ready().to_dict()
     payload[field] = value
+    with pytest.raises(ValueError):
+        FilingReady.from_json(json.dumps(payload, sort_keys=True, separators=(',', ':')))
+
+
+@pytest.mark.parametrize('value', [None, '2026-10-08T20:00:00', '2026-10-08T20:00:00Z'])
+def test_saved_discovery_requires_canonical_nonnull_utc(value):
+    payload = ready().to_dict()
+    payload['discovered_at'] = value
     with pytest.raises(ValueError):
         FilingReady.from_json(json.dumps(payload, sort_keys=True, separators=(',', ':')))
 
