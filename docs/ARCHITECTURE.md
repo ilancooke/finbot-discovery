@@ -389,6 +389,18 @@ credential/permission/resource/configuration errors propagate rather than
 terminalizing every company. Cancellation is never a workflow failure. Normal
 workers never redrive terminal work; durable facts remain after queue retention.
 
+ADR 028 adds a source-availability exception for SEC HTTP 404 in `ENUMERATE` and
+`ACQUIRE`: after the rapid attempts, additive validated `source_retry` metadata
+keeps work pending with a persisted due time/deadline and separate admission
+count. Recovery admits bounded background attempts only when fresh acquisition
+queues are idle. Every worker entry rechecks the schedule under its identity lock;
+waiting releases the lock/slot. Original pending keys and cumulative failure
+evidence remain unchanged. Completion resolves the episode atomically with stage
+progress; expiry terminalizes from the last actual failure without inventing an
+HTTP attempt. Read [SOURCE_RETRIES](SOURCE_RETRIES.md) for the exact policy,
+reservation, observability, compatibility and activation contracts. Older binaries
+that ignore these maps are unsafe rollback targets.
+
 The checkout-only failed-work operator (`scripts/failed_work.py`) provides explicit
 capture, read-only saved-capture preview, conditional operator retry and verified
 resolution acknowledgment. It is not an always-on queue consumer. It validates

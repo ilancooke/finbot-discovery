@@ -1,5 +1,15 @@
 # Open work
 
+## Deferred SEC source retries — release pending
+
+ADR 028 is implemented locally in this package: rapid 404 attempts transition to
+durable minute/hour recovery, with bounded background admission, restart-safe
+reservations, preserved failure evidence and pending-age alarms. Validate/release
+through [SOURCE_RETRIES](SOURCE_RETRIES.md); install monitoring and an explicit
+disabled task environment before application delivery, then separately authorize
+activation. Observe recovery durations and fresh-filing capacity before tuning
+defaults. This does not authorize cloud changes or historical terminal redrive.
+
 Local implementation pending release: all eleven audited co-registrant index
 failures are covered by compact regression cases; index alias checks preserve
 canonical issuer downloads, and explicitly referenced bare Exhibit 99 routes

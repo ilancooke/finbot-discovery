@@ -365,7 +365,10 @@ def retry_request(target, entry):
     sets = {'revision': int(row['revision']) + 1, 'pending_work_kind': stage,
             'pending_work_sort': pending_sort(datetime.fromisoformat(row['discovered_at']), failure['work_id'])}
     after = {**row, **sets}
-    for name in TERMINAL_FIELDS:
+    # A separately authorized retry starts a new availability episode, retaining
+    # the full expired schedule in the fsynced before-state audit and all counters.
+    reset_fields = TERMINAL_FIELDS + (('source_retry',) if 'source_retry' in row else ())
+    for name in reset_fields:
         after.pop(name, None)
     validate_record(failure['work_type'], encode(after))
     update = guarded_check(target, failure['work_type'], raw)
@@ -375,10 +378,10 @@ def retry_request(target, entry):
     update['ConditionExpression'] += ' AND #terminal = :terminal AND #error = :error'
     for i, (name, value) in enumerate(encode(sets).items()):
         names[f'#s{i}'], values[f':s{i}'] = name, value
-    for i, name in enumerate(TERMINAL_FIELDS):
+    for i, name in enumerate(reset_fields):
         names[f'#r{i}'] = name
     update['UpdateExpression'] = ('SET ' + ', '.join(f'#s{i} = :s{i}' for i in range(len(sets)))
-        + ' REMOVE ' + ', '.join(f'#r{i}' for i in range(len(TERMINAL_FIELDS))))
+        + ' REMOVE ' + ', '.join(f'#r{i}' for i in range(len(reset_fields))))
     actions = [{'Update': update}]
     if entry['evidence']['parent'] is not None:
         actions.append({'ConditionCheck': guarded_check(target, 'filing', entry['evidence']['parent'])})

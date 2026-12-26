@@ -61,6 +61,7 @@ class IngestionStack(Stack):
             "ARTIFACT_BUCKET": state.bucket.bucket_name,
             "FILING_READY_TOPIC_ARN": state.topic.topic_arn,
             "INGESTION_DEAD_LETTER_QUEUE_URL": state.failed_work.queue_url,
+            "INGESTION_SOURCE_RETRY_ENABLED": str(config.source_retry_enabled).lower(),
             "RUNTIME_SEC_STARTUP_QUIET_SECONDS": "150", "RUNTIME_METRICS_ENVIRONMENT": config.environment}
         env.update({name.upper() + "_TABLE": table.table_name for name, table in state.tables.items()})
         linux = ecs.LinuxParameters(self, "Linux")
@@ -125,6 +126,8 @@ class IngestionStack(Stack):
             "FailedWorkVisible": (state.failed_work.metric_approximate_number_of_messages_visible(period=Duration.minutes(1)), 1, cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, cw.TreatMissingData.NOT_BREACHING),
             "FailedWorkInflight": (state.failed_work.metric_approximate_number_of_messages_not_visible(period=Duration.minutes(1)), 1, cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, cw.TreatMissingData.NOT_BREACHING),
             "FailedWorkAge": (state.failed_work.metric_approximate_age_of_oldest_message(period=Duration.minutes(1)), config.failed_work_age_seconds, cw.ComparisonOperator.GREATER_THAN_THRESHOLD, cw.TreatMissingData.NOT_BREACHING),
+            "SourceRetryWarning": (metric("SourceRetryOldestAgeSeconds"), config.source_retry_warning_seconds, cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, cw.TreatMissingData.NOT_BREACHING),
+            "SourceRetryCritical": (metric("SourceRetryOldestAgeSeconds"), config.source_retry_critical_seconds, cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, cw.TreatMissingData.NOT_BREACHING),
         }
         if config.discovery_latency_alarm_enabled:
             alarm_specs["DiscoveryLatency"] = (metric("DiscoveryLatencyMs"), config.discovery_latency_ms,

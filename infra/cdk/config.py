@@ -29,6 +29,9 @@ class InfraConfig:
     discovery_latency_ms: float = 60000
     discovery_latency_alarm_enabled: bool = False
     failed_work_age_seconds: float = 300
+    source_retry_enabled: bool = False
+    source_retry_warning_seconds: float = 900
+    source_retry_critical_seconds: float = 3600
     calendar_provider: str = "placeholder"
     calendar_lookahead_days: int = 30
     calendar_full_refresh_seconds: float = 86400
@@ -75,6 +78,8 @@ class InfraConfig:
             raise ValueError("monitoring_enabled must be boolean")
         if type(self.discovery_latency_alarm_enabled) is not bool:
             raise ValueError("discovery_latency_alarm_enabled must be boolean")
+        if type(self.source_retry_enabled) is not bool:
+            raise ValueError("source_retry_enabled must be boolean")
         if self.alarm_email is not None and (not isinstance(self.alarm_email, str) or
                 not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", self.alarm_email)):
             raise ValueError("alarm_email must be an email address")
@@ -82,9 +87,12 @@ class InfraConfig:
             raise ValueError("choose alarm_email or an existing alarm_action_arn")
         if self.monitoring_enabled and not (self.alarm_email or self.alarm_action_arn):
             raise ValueError("monitoring requires a notification destination")
-        for value in (self.sec_error_threshold, self.publish_error_threshold, self.discovery_latency_ms, self.failed_work_age_seconds):
+        for value in (self.sec_error_threshold, self.publish_error_threshold, self.discovery_latency_ms,
+                      self.failed_work_age_seconds, self.source_retry_warning_seconds, self.source_retry_critical_seconds):
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
                 raise ValueError("alarm thresholds must be finite and positive")
+        if self.source_retry_warning_seconds >= self.source_retry_critical_seconds:
+            raise ValueError("source retry warning must precede critical age")
         if self.cpu not in (256, 512, 1024) or self.memory_mib not in {
             256: (512, 1024, 2048), 512: (1024, 2048, 3072, 4096),
             1024: tuple(range(2048, 8193, 1024))}[self.cpu]:

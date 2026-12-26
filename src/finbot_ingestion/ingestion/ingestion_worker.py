@@ -35,7 +35,7 @@ class IngestionWorker:
 
     async def process_filing(self, accession_number):
         result = await self.enumerate_only(accession_number)
-        if result.outcome == Outcome.TERMINAL:
+        if result.outcome in (Outcome.TERMINAL, Outcome.DEFERRED, Outcome.SKIPPED):
             return result.outcome
         # Use known child identities, not an eventually consistent accession query.
         for artifact_id in result.artifact_ids:
@@ -79,15 +79,22 @@ class IngestionWorker:
                 if parent.selection_blocked:
                     await self.discovery.authorize_artifact(artifact, filing, parent, progress)
                     return Outcome.SKIPPED
+                outside_cutoff = (self.discovery.selection is not None and
+                                  filing.filed_at < self.discovery.selection.live_start_at)
                 if parent.enumeration_completed_at is None:
-                    # Even partially enumerated legacy children must not linger
-                    # forever when their parent is outside the live cutoff.
-                    if (self.discovery.selection is not None and
-                            filing.filed_at < self.discovery.selection.live_start_at):
+                    if outside_cutoff:
                         await self.discovery.authorize_artifact(artifact, filing, parent, progress)
                         return Outcome.SKIPPED
                     return Outcome.DEFERRED
                 stage = "ACQUIRE"
+                # A cutoff exclusion goes through the existing guarded selection
+                # path below, including lost-acknowledgment reconciliation.
+                if artifact.stored_at is None and not outside_cutoff and not await self.control.source_ready(
+                        self.artifacts, artifact_id, stage, progress):
+                    latest = await self.artifacts.get_checkpoint(artifact_id)
+                    if latest.terminal_at is not None:
+                        continue
+                    return Outcome.DEFERRED
                 try:
                     if not await self.discovery.authorize_artifact(artifact, filing, parent, progress):
                         return Outcome.SKIPPED
@@ -97,9 +104,12 @@ class IngestionWorker:
                     if artifact.stored_at is None:
                         image_options = {"required_image": True} if progress.selection_reason == "supporting_content_image" else {}
                         stored = await self.downloader.acquire(artifact, filing, **image_options)
+                        recovered_at = self.control.now()
                         await self.control.checkpoint(lambda: self.artifacts.mark_stored(artifact_id,
-                            stored.s3_uri, stored.stored_at, stored.content_type, stored.size_bytes),
+                            stored.s3_uri, stored.stored_at, stored.content_type, stored.size_bytes,
+                            source_recovered_at=recovered_at),
                             operation="mark_stored", identity=artifact_id)
+                        self.control.source_recovered(progress, artifact_id)
                         if self.metrics is not None:
                             self.metrics.count("ArtifactsStored")
                             self.metrics.latency("DownloadLatencyMs", artifact.discovered_at, stored.stored_at)
@@ -122,8 +132,10 @@ class IngestionWorker:
                         continue
                     if durable.terminal_at is not None:
                         continue
-                    await self.control.failure(self.artifacts, artifact_id, stage, exc, durable)
+                    deferred = await self.control.failure(self.artifacts, artifact_id, stage, exc, durable)
                     durable = await self.artifacts.get_checkpoint(artifact_id)
+                    if deferred and durable.terminal_at is None:
+                        return Outcome.DEFERRED
                     if durable.terminal_at is None:
                         await self.control.backoff(durable.failures(stage))
 

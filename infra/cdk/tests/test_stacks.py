@@ -179,12 +179,31 @@ def test_oidc_and_liveness_alarms(templates):
     assert oidc["Condition"]["StringEquals"]["token.actions.githubusercontent.com:aud"] == "sts.amazonaws.com"
     assert oidc["Condition"]["StringEquals"]["token.actions.githubusercontent.com:sub"] == "repo:EXAMPLE/finbot-filings:environment:production"
     alarms = [a["Properties"] for a in resources(runtime, "AWS::CloudWatch::Alarm")]
-    assert len(alarms) == 10 and not any(a["ActionsEnabled"] for a in alarms)
+    assert len(alarms) == 12 and not any(a["ActionsEnabled"] for a in alarms)
     assert not any(a.get("MetricName") == "DiscoveryLatencyMs" for a in alarms)
     liveness = next(a for a in alarms if a.get("MetricName") == "RuntimeHealthy")
     assert liveness["TreatMissingData"] == "breaching"
     assert {d["Name"]: d["Value"] for d in liveness["Dimensions"]} == {"Service": "finbot-ingestion", "Environment": "example"}
     assert any(a.get("MetricName") == "CalendarStale" for a in alarms)
+
+
+def test_source_retry_monitoring_precedes_runtime_activation(templates):
+    _, runtime = templates
+    alarms = [r["Properties"] for r in resources(runtime, "AWS::CloudWatch::Alarm")
+              if r["Properties"].get("MetricName") == "SourceRetryOldestAgeSeconds"]
+    assert sorted(a["Threshold"] for a in alarms) == [900, 3600]
+    assert all(a["ComparisonOperator"] == "GreaterThanOrEqualToThreshold" for a in alarms)
+    assert all(a["TreatMissingData"] == "notBreaching" for a in alarms)
+    task = resources(runtime, "AWS::ECS::TaskDefinition")[0]["Properties"]
+    env = {v["Name"]:v["Value"] for v in task["ContainerDefinitions"][0]["Environment"]}
+    assert env["INGESTION_SOURCE_RETRY_ENABLED"] == "false"
+
+
+@pytest.mark.parametrize("changes", [{"source_retry_enabled": "true"}, {"source_retry_warning_seconds": 0},
+    {"source_retry_critical_seconds": float("nan")}, {"source_retry_warning_seconds": 3600}])
+def test_source_retry_infrastructure_settings_are_validated(changes):
+    with pytest.raises(ValueError):
+        replace(fixture_config(), **changes)
 
 
 def test_discovery_latency_alarm_is_opt_in_and_preserves_other_resources(templates):
@@ -227,7 +246,7 @@ def test_managed_email_alarm_routing_preserves_runtime(templates, enabled):
     assert subscription["Protocol"] == "email"
     assert subscription["Endpoint"] == config.alarm_email
     alarms = resources(template, "AWS::CloudWatch::Alarm")
-    assert len(alarms) == 10
+    assert len(alarms) == 12
     assert all(a["Properties"]["ActionsEnabled"] == enabled for a in alarms)
     assert all(len(a["Properties"]["AlarmActions"]) == 1 for a in alarms)
     policy = resources(template, "AWS::SNS::TopicPolicy")[0]["Properties"]["PolicyDocument"]["Statement"]

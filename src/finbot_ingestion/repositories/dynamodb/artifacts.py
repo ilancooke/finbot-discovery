@@ -40,6 +40,9 @@ class DynamoDBArtifactRepository(DynamoDBRepository):
     def _validate(item):
         artifact = restore(Artifact, item)
         progress = restore(ArtifactCheckpoint, item)
+        if progress.source_retry is not None and ((progress.source_retry.phase == "resolved") !=
+                                                 (artifact.stored_at is not None)):
+            raise RepositoryConflict("source retry completion must agree with storage")
         if progress.terminal_at is not None and (
                 artifact.published_at is not None or progress.terminal_stage != work_kind(artifact)):
             raise RepositoryConflict("terminal checkpoint conflicts with artifact progress")
@@ -70,7 +73,9 @@ class DynamoDBArtifactRepository(DynamoDBRepository):
         return restore(ArtifactCheckpoint, item)
 
     async def mark_stored(self, artifact_id: str, s3_uri: str, stored_at: datetime,
-                          content_type: str | None, size_bytes: int | None) -> None:
+                          content_type: str | None, size_bytes: int | None,
+                          *, source_recovered_at: datetime | None = None) -> None:
+        recovered_at = timestamp(source_recovered_at or stored_at)
         stored_at = timestamp(stored_at)
 
         def decide(item):
@@ -88,6 +93,7 @@ class DynamoDBArtifactRepository(DynamoDBRepository):
                     raise RepositoryConflict("conflicting storage checkpoint")
                 return None
             sets = {"s3_uri": s3_uri, "stored_at": stored_at, "pending_work_kind": "PUBLISH"}
+            sets.update(self._source_resolved(item, "ACQUIRE", recovered_at))
             removes = []
             for name in ("content_type", "size_bytes"):
                 value = getattr(proposed, name)
@@ -123,13 +129,19 @@ class DynamoDBArtifactRepository(DynamoDBRepository):
                                      policy_version=policy_version, validate=self._validate)
 
     async def record_stage_failure(self, artifact_id, stage, error, at, *, max_failures,
-                                   error_type, terminal=False):
+                                   error_type, terminal=False, source_retry=None, expected_failures=None):
         if stage not in ("ACQUIRE", "PUBLISH"):
             raise ValueError("artifact failures must be ACQUIRE or PUBLISH")
         await self._stage_failure(normalize_artifact_id(artifact_id), stage, error, at,
                                  max_failures=max_failures, error_type=error_type, terminal=terminal,
+                                 source_retry=source_retry, expected_failures=expected_failures,
                                  validate=self._validate,
                                  current_stage=lambda item: work_kind(restore(Artifact, item), restore(ArtifactCheckpoint, item)))
+
+    async def change_source_retry(self, artifact_id, stage, before, after, *, expire=False):
+        return await self._change_source_retry(normalize_artifact_id(artifact_id), stage, before, after,
+            expire=expire, validate=self._validate,
+            current_stage=lambda item: work_kind(restore(Artifact, item), restore(ArtifactCheckpoint, item)))
 
     async def mark_dead_lettered(self, artifact_id, at):
         await self._mark_dead_lettered(normalize_artifact_id(artifact_id), at, self._validate)

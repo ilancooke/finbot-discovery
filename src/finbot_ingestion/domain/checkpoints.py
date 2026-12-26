@@ -5,6 +5,7 @@ from datetime import datetime
 
 from .identity import normalize_accession_number, validate_filename
 from .validation import utc_datetime
+from .source_retry import SourceRetry
 
 
 STAGES = frozenset({"ENUMERATE", "ACQUIRE", "PUBLISH"})
@@ -31,8 +32,11 @@ class ProcessingCheckpoint:
     selection_decision: str | None = None
     selection_reason: str | None = None
     selection_checked_at: datetime | None = None
+    source_retry: SourceRetry | None = None
 
     def __post_init__(self) -> None:
+        if self.source_retry is not None and not isinstance(self.source_retry, SourceRetry):
+            raise ValueError("source_retry requires validated retry metadata")
         for name in STAGE_COUNTERS.values():
             if type(getattr(self, name)) is not int or getattr(self, name) < 0:
                 raise ValueError(f"{name} must be a nonnegative integer")
@@ -53,6 +57,13 @@ class ProcessingCheckpoint:
                     raise ValueError("failure requires a stage counter")
         if any(getattr(self, name) for name in STAGE_COUNTERS.values()) and self.failure_stage is None:
             raise ValueError("stage counters require a failure observation")
+        if self.source_retry is not None:
+            retry = self.source_retry
+            if (self.failure_at is None or retry.last_404_at > self.failure_at
+                    or self.failures(retry.stage) < retry.rapid_failures):
+                raise ValueError("source retry requires matching durable failure evidence")
+            if (retry.phase == "exhausted") != (self.terminal_at is not None and self.terminal_stage == retry.stage):
+                raise ValueError("source retry exhaustion must agree with terminal evidence")
         if self.terminal_at is not None and (
                 self.terminal_stage != self.failure_stage or self.terminal_at != self.failure_at
                 or self.terminal_error != self.failure_error):
@@ -97,6 +108,8 @@ class ArtifactCheckpoint(ProcessingCheckpoint):
             raise ValueError("invalid artifact identity")
         if self.enumeration_failures or self.failure_stage == "ENUMERATE":
             raise ValueError("artifacts cannot have enumeration failures")
+        if self.source_retry is not None and self.source_retry.stage != "ACQUIRE":
+            raise ValueError("artifact source retry must be ACQUIRE")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -115,6 +128,11 @@ class FilingCheckpoint(ProcessingCheckpoint):
     def __post_init__(self) -> None:
         ProcessingCheckpoint.__post_init__(self)
         object.__setattr__(self, "accession_number", normalize_accession_number(self.accession_number))
+        if self.source_retry is not None and self.source_retry.stage != "ENUMERATE":
+            raise ValueError("filing source retry must be ENUMERATE")
+        if self.source_retry is not None and ((self.source_retry.phase == "resolved") !=
+                                             (self.enumeration_completed_at is not None)):
+            raise ValueError("source retry completion must agree with enumeration")
         for name in ("enumeration_completed_at", "last_error_at", "ready_published_at"):
             value = getattr(self, name)
             if value is not None:

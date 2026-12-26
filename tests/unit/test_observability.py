@@ -43,3 +43,18 @@ def test_environment_types_telemetry_bounds_and_sanitization(tmp_path):
     assert not HealthFile.check(path, now=NOW + timedelta(seconds=100))
     health.remove()
     assert not path.exists()
+
+
+@pytest.mark.parametrize("url,expected", [
+    ("https://www.sec.gov/Archives/test.htm?token=secret#secret", "https://www.sec.gov/Archives/test.htm"),
+    ("https://user:secret@www.sec.gov/test", None),
+    ("https://provider.invalid/secret", None),
+])
+def test_source_retry_logs_allow_only_official_sec_paths(url, expected):
+    record = logging.LogRecord("finbot_ingestion.test", logging.INFO, "test", 1, "SEC source retry", (), None)
+    record.source_url = url
+    record.last_404_at = NOW.isoformat()
+    result = json.loads(JSONFormatter().format(record))
+    assert result.get("source_url") == expected
+    assert result["last_404_at"] == NOW.isoformat()
+    assert "secret" not in json.dumps(result)

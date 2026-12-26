@@ -25,6 +25,13 @@ observation time, not SEC publication time. Release notifications, then earnings
 then filings. Existing saved payloads and emails are preserved; no replay or resend.
 See [the contract and rollout](docs/FILING_READY.md#discovery-timestamp-addition).
 
+Prepared deferred SEC retries: enumeration/acquisition 404s keep three rapid
+attempts, then persist minute/hour retry times within a 24-hour window while
+releasing workers for fresh acquisition. Existing terminal records remain
+operator-controlled. New pending-age alarms warn/escalate at 15/60 minutes.
+Production activation is gated off in CDK until monitoring and the compatible
+runtime are deployed. See [policy, evidence and rollout](docs/SOURCE_RETRIES.md).
+
 
 ## Co-registrant index and Exhibit 99 handling
 
@@ -586,6 +593,7 @@ utilities need only their own relevant settings.
 | DynamoDB execution | Connect/read timeouts 5/10 seconds, 3 attempts, page size 100, 4 workers, 4 CAS attempts, maximum date span 366 days; `DYNAMODB_*` names below |
 | Storage/messaging | Required `ARTIFACT_BUCKET`, same-region standard `FILING_READY_TOPIC_ARN`, standard `INGESTION_DEAD_LETTER_QUEUE_URL`; `MAX_ARTIFACT_BYTES=67108864` |
 | Ingestion | AWS connect/read 5/30 seconds, attempts/workers 3/2, stage failures 3, checkpoint/dead-letter attempts 3/3, inflight artifacts 2, recovery page 100, backoff 1/30 seconds; `INGESTION_*` names below |
+| Deferred SEC 404 | Native enabled=true; window 86400 seconds, deferred admissions 30, admissions per recovery pass 1, reservation 300 seconds. CDK explicitly overrides enabled=false pending activation. See [source retries](docs/SOURCE_RETRIES.md). |
 | Calendar | Provider `placeholder` or `yahoo` (default placeholder), lookahead/near-term 30/3 days, full/near-term refresh 86400/0 seconds, stale after 172800 seconds, maximum companies/events 1000/5000, company page 100, provider attempts 1 for Yahoo or 3 otherwise, checkpoint attempts 3, backoff 1/30 seconds |
 | Yahoo | HTTP timeout 20 seconds, request spacing 1 second, page size 100, maximum pages per slice 20, HTTP attempts 300, raw rows 30000, whole-fetch deadline 600 seconds, request attempts 2, backoff cap 30 seconds, cache `/tmp/finbot-yahoo`; `YAHOO_*` names below |
 | Runtime | XNYS / America/New_York, active/safety 10/3600 seconds, reload/recovery/tick 300/60/1 seconds, refresh retry 60 seconds, poll/enumeration workers 2/1, company/filing/artifact queues 1000/100/200 |
@@ -626,6 +634,11 @@ INGESTION_MAX_INFLIGHT_ARTIFACTS=2
 INGESTION_RECOVERY_PAGE_SIZE=100
 INGESTION_BACKOFF_BASE_SECONDS=1
 INGESTION_BACKOFF_CAP_SECONDS=30
+INGESTION_SOURCE_RETRY_ENABLED=true
+INGESTION_SOURCE_RETRY_WINDOW_SECONDS=86400
+INGESTION_SOURCE_RETRY_MAX_ATTEMPTS=30
+INGESTION_SOURCE_RETRY_PER_PASS=1
+INGESTION_SOURCE_RETRY_LEASE_SECONDS=300
 CALENDAR_LOOKAHEAD_DAYS=30
 CALENDAR_NEAR_TERM_DAYS=3
 CALENDAR_FULL_REFRESH_SECONDS=86400

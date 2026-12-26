@@ -21,4 +21,5 @@ class SECNetworkError(SECError):
 class SECHTTPError(SECError):
     def __init__(self, status_code: int, url: str):
         self.status_code = status_code
+        self.url = url
         super().__init__(f"SEC HTTP {status_code}: {url}")

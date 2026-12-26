@@ -8,6 +8,17 @@ explicit actions; a failed or ambiguous command requires inspection of its audit
 
 The queue holds reports, not original jobs. DynamoDB checkpoints control runtime
 work. SQS receipt handles are temporary and are never persisted for later deletion.
+
+Eligible new SEC 404 episodes can remain pending under the
+[deferred source policy](SOURCE_RETRIES.md), before any terminal report is created.
+The operator does not bypass their due times or reopen them automatically. At
+expiry, terminal failure time still describes the last actual failed HTTP attempt;
+the nested episode's `finished_at` records the later exhaustion decision. An
+explicitly authorized terminal retry saves the full expired schedule in the audit
+and removes it from the reopened row, allowing a new episode if needed while
+preserving cumulative counters and original failure observations. Fresh preview
+and exact-envelope/revision guards remain required.
+
 Queue retention is 14 days; keep capture/plan/audit files in private, backed-up
 operator storage outside Git and the shared dataset tree. Files are exclusively
 created with mode 0600, checksummed where reusable, flushed to disk before changes,

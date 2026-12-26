@@ -624,3 +624,32 @@ Deploy consumer capacity first, then the producer. The new stopped-service
 backfill operator preserves original evidence and cumulative failures, conditionally
 reopens explicitly selected unenumerated parents, and leaves publication and SQS
 acknowledgment to their existing owners. See [SIX_K_BACKFILL](SIX_K_BACKFILL.md).
+
+## ADR 028 — Keep rapid SEC acquisition and defer source-availability retries
+
+**Accepted; implemented locally, production release/activation pending.** Keep the
+rapid workflow attempts for SEC HTTP 404 in enumeration and acquisition, then
+persist a bounded source-availability episode rather than immediately exhausting
+work. Default deferred offsets are 1/2/5/10/20/40/60 minutes from the first failure,
+then hourly within 24 elapsed hours, with persisted positive jitter and a separate
+30-admission bound. Other failure classes and publication keep their policies.
+
+A short retry burst favors acquisition latency but cannot establish that a newly
+published attachment will remain unavailable. Waiting belongs in durable
+checkpoints, not sleeping worker slots. Use existing pending indexes and recovery
+cadence, with conditional reservations, one deferred admission per pass and fresh
+acquisition priority. Preserve cumulative diagnostics, selection, bytes, original
+source identity and immutable event publication. No native SQS redrive or broader
+orchestrator migration is introduced.
+
+Track unresolved age and warn/escalate at 15/60 minutes while recovery continues.
+At expiry, preserve the actual last failure and distinguish the later exhaustion
+decision; no fictitious HTTP attempt is added. Existing terminal work stays
+operator-controlled. Compatible operator retries archive expired episode metadata
+and start a new episode without resetting diagnostic counters.
+
+Provision monitoring and an explicit disabled runtime flag before delivering the
+new application; activate separately after verification. Old binaries that ignore
+retry metadata are unsafe rollback targets. Active schedules are honored even if
+new episodes are disabled. The policy, checkpoint and release details live in
+[SOURCE_RETRIES](SOURCE_RETRIES.md).

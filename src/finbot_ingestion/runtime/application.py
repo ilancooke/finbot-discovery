@@ -56,6 +56,7 @@ class RuntimeApplication:
         if hasattr(self.worker.discovery.sec, "metrics"):
             self.worker.discovery.sec.metrics = self.metrics
         self.recovery.progress = lambda: self.progress("recovery")
+        self.recovery.source_ready = lambda: not (self.filings.keys or self.artifacts.keys or self.draining)
 
     def request_stop(self):
         self.polls.accepting = False
@@ -189,7 +190,10 @@ class RuntimeApplication:
                     # Preserve all filings for ingestion even if matching/checkpointing fails.
                     for observation in observations:
                         checkpoint = await self.worker.filings.get_checkpoint(observation.filing.accession_number)
-                        if checkpoint is not None and checkpoint.enumeration_completed_at is None and not checkpoint.selection_blocked:
+                        if (checkpoint is not None and checkpoint.enumeration_completed_at is None
+                                and not checkpoint.selection_blocked and checkpoint.terminal_at is None
+                                and not (getattr(checkpoint, "source_retry", None) is not None
+                                         and checkpoint.source_retry.phase == "waiting")):
                             await self.filings.put(observation.filing.accession_number, observation.filing.accession_number)
                     await self.satisfy(observations)
             except SECRequestStopped:

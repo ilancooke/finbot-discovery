@@ -116,6 +116,9 @@ class DiscoveryService:
                         return EnumerationResult(Outcome.SKIPPED)
                 if progress.enumeration_completed_at is not None:
                     return EnumerationResult(Outcome.COMPLETE)
+                if not await self.control.source_ready(self.filings, accession_number, "ENUMERATE", progress):
+                    latest = await self.filings.get_checkpoint(accession_number)
+                    return EnumerationResult(Outcome.TERMINAL if latest.terminal_at else Outcome.DEFERRED)
                 try:
                     package = await self.execution.call(self.sec.get_filing_index, filing=filing)
                     decisions, primary_bytes, routing_downloads = None, None, {}
@@ -145,6 +148,7 @@ class DiscoveryService:
                         await self.control.checkpoint(lambda: self.packages.persist(filing, children,
                             primary_document_name=package.primary_document_name, completed_at=completed_at),
                             operation="persist_package", identity=accession_number)
+                        self.control.source_recovered(progress, accession_number)
                         if decisions is not None:
                             for child in children:
                                 await self._record(self.artifacts, child.artifact_id, decisions[child.filename],
@@ -170,10 +174,12 @@ class DiscoveryService:
                         return EnumerationResult(Outcome.COMPLETE)
                     if durable.terminal_at is not None:
                         return EnumerationResult(Outcome.TERMINAL)
-                    await self.control.failure(self.filings, accession_number, "ENUMERATE", exc, durable)
+                    deferred = await self.control.failure(self.filings, accession_number, "ENUMERATE", exc, durable)
                     durable = await self.filings.get_checkpoint(accession_number)
                     if durable.terminal_at is not None:
                         return EnumerationResult(Outcome.TERMINAL)
+                    if deferred:
+                        return EnumerationResult(Outcome.DEFERRED)
                     await self.control.backoff(durable.failures("ENUMERATE"))
 
     def _log(self, filing, decision, *, filename=None, policy_version=POLICY_VERSION):

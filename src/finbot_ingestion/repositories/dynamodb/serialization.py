@@ -8,6 +8,7 @@ from decimal import Decimal
 from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 
 from finbot_ingestion.domain import Artifact
+from finbot_ingestion.domain.source_retry import SourceRetry
 from finbot_ingestion.domain.validation import utc_datetime
 from ..errors import RepositoryDataError
 
@@ -73,7 +74,9 @@ def record(model) -> dict:
         if value is None:
             continue
         name = "cik" if field.name == "company_cik" else field.name
-        if isinstance(value, datetime):
+        if isinstance(value, SourceRetry):
+            value = value.to_record()
+        elif isinstance(value, datetime):
             value = timestamp(value)
         elif isinstance(value, tuple):
             value = list(value)
@@ -105,7 +108,9 @@ def restore(model, item: dict):
             value = item[name]
             if value is None:
                 raise ValueError("optional attributes must be omitted, not NULL")
-            if field.name.endswith("_at") and value is not None:
+            if field.name == "source_retry":
+                value = SourceRetry.from_record(value)
+            elif field.name.endswith("_at") and value is not None:
                 if not isinstance(value, str):
                     raise ValueError("timestamp must be text")
                 value = utc_datetime(datetime.fromisoformat(value), field.name)

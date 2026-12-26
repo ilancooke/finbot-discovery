@@ -13,6 +13,7 @@ import pytest
 from scripts import failed_work as ops
 from finbot_ingestion.domain import Artifact
 from finbot_ingestion.domain.checkpoints import ArtifactCheckpoint, FilingCheckpoint
+from finbot_ingestion.domain.source_retry import SourceRetry
 from finbot_ingestion.messaging.dead_letter import WorkFailure
 from finbot_ingestion.repositories.dynamodb.serialization import decode, encode, pending_sort, record, restore, timestamp
 from finbot_ingestion.selection.policy import POLICY_VERSION
@@ -236,6 +237,23 @@ def test_retry_preserves_counts_and_error_history_and_uses_guarded_transaction(t
     assert len(request['TransactItems']) == (2 if kind == 'artifact' else 1)
     assert not aws.deleted
     assert audit_lines(audit)[1]['event'] == 'retry_attempt'
+
+
+@pytest.mark.parametrize('kind,stage', [('artifact', 'ACQUIRE'), ('filing', 'ENUMERATE')])
+def test_operator_retry_archives_expired_schedule_and_starts_new_episode(tmp_path, kind, stage):
+    aws, failure = setup(kind=kind, stage=stage, count=3)
+    raw = decode(aws.rows[kind, failure['work_id']])
+    retry = SourceRetry(stage, NOW - timedelta(minutes=2), NOW, NOW + timedelta(days=1), NOW,
+        failure['source_url'], phase='exhausted', rapid_failures=3, finished_at=NOW)
+    raw['source_retry'] = retry.to_record()
+    aws.rows[kind, failure['work_id']] = encode(raw)
+    reviewed = plan(aws, failure, tmp_path)
+    audit = aws.audit = tmp_path / 'retry-audit.jsonl'
+    ops.apply(aws, reviewed, 'retry', audit, failure_ids=[failure['failure_id']], reason='verified source is available')
+    after = decode(aws.rows[kind, failure['work_id']])
+    assert 'source_retry' not in after and after[ops.STAGE_COUNTERS[stage]] == 3
+    saved = decode(audit_lines(audit)[1]['evidence']['work'])
+    assert saved['source_retry'] == raw['source_retry']
 
 
 @pytest.mark.parametrize('form', ['6-K', '6-K/A', '8-K', '10-Q'])

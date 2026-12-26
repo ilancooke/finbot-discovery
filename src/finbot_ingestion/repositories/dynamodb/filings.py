@@ -98,6 +98,7 @@ class DynamoDBFilingRepository(DynamoDBRepository):
             sets = {name: value for name, value in record(progress).items()
                     if name in ("enumeration_completed_at", "resolved_primary_document_name",
                                 "enumerated_artifact_count", "selected_artifact_ids")}
+            sets.update(self._source_resolved(item, "ENUMERATE", timestamp(completed_at)))
             if artifact_ids is not None:
                 sets["pending_work_kind"] = "PUBLISH"
                 return sets, ()
@@ -219,13 +220,19 @@ class DynamoDBFilingRepository(DynamoDBRepository):
                                      policy_version=policy_version, validate=self._validate)
 
     async def record_stage_failure(self, accession_number, stage, error, at, *, max_failures,
-                                   error_type, terminal=False):
+                                   error_type, terminal=False, source_retry=None, expected_failures=None):
         if stage not in ("ENUMERATE", "PUBLISH"):
             raise ValueError("filing failures must be ENUMERATE or PUBLISH")
         await self._stage_failure(normalize_accession_number(accession_number), stage, error, at,
                                  max_failures=max_failures, error_type=error_type, terminal=terminal,
+                                 source_retry=source_retry, expected_failures=expected_failures,
                                  validate=self._validate,
                                  current_stage=lambda item: work_kind(restore(FilingCheckpoint, item)))
+
+    async def change_source_retry(self, accession_number, stage, before, after, *, expire=False):
+        return await self._change_source_retry(normalize_accession_number(accession_number), stage, before, after,
+            expire=expire, validate=self._validate,
+            current_stage=lambda item: work_kind(restore(FilingCheckpoint, item)))
 
     async def mark_dead_lettered(self, accession_number, at):
         await self._mark_dead_lettered(normalize_accession_number(accession_number), at, self._validate)

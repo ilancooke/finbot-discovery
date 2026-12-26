@@ -804,13 +804,23 @@ Normal missing-heartbeat evaluation restores ALARM; verify successful SNS action
 history/email. This changes temporary alarm state, not configuration/data/ECS count.
 The managed alarm has only SNS ALARM action, no compute/scaling action.
 
-Ten default alarms use `Finbot/Ingestion`, Service=`finbot-ingestion`, Environment from
+Twelve default alarm definitions use `Finbot/Ingestion`, Service=`finbot-ingestion`, Environment from
 config, plus native failed-work SQS metrics. Liveness treats three missing/unhealthy
 one-minute periods as breaching. Calendar scope/stale/provider checks do not require
 an age sample. Failed-work counts/age, SEC/publication errors, terminal transitions
 surface issues. Acceptance-to-discovery latency remains a metric; its alarm is
 opt-in through `discovery_latency_alarm_enabled=true`. Non-liveness sparse missing
 data is nonbreaching. Planned stops can breach liveness; evaluation continues stopped.
+
+The prepared template adds `SourceRetryWarning` and `SourceRetryCritical` to the
+previous ten alarms, at 900/3600 seconds of unresolved source-wait age. Deployment
+and activation are pending. `source_retry_enabled=false` explicitly disables new
+episodes in the task definition while monitoring is reconciled. Follow the
+[staged release and rollback procedure](SOURCE_RETRIES.md#release-and-rollback)
+before application delivery: old task definitions lacking the flag would inherit
+the new native true default. Preserve the effective release baseline and normal
+singleton handoff. Turning the flag off on the compatible revision still honors
+existing schedules; an older revision is unsafe with deferred retry checkpoints.
 
 TerminalFailures emits on new transitions, not continuous zeros. Sparse evaluation
 may retain ALARM longer than nominal window; OK does not mean failures repaired or

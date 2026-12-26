@@ -2,10 +2,13 @@
 
 import base64
 import json
+from dataclasses import replace
+from datetime import datetime
 
 from .serialization import decode, encode, integer, MAX_ERROR_CHARS, timestamp
 from ..errors import RepositoryBusy, RepositoryConflict, RepositoryDataError, RepositoryNotFound
 from finbot_ingestion.domain.checkpoints import STAGE_COUNTERS
+from finbot_ingestion.domain.source_retry import SourceRetry
 from finbot_ingestion.selection.policy import POLICY_UPGRADES
 
 
@@ -97,7 +100,7 @@ class DynamoDBRepository:
         await self._update(key, decide, validate)
 
     async def _stage_failure(self, key, stage, error, at, *, max_failures, error_type,
-                             terminal, validate, current_stage):
+                             terminal, validate, current_stage, source_retry=None, expected_failures=None):
         """Count one failed workflow attempt and atomically decide terminal work."""
         if stage not in STAGE_COUNTERS or type(max_failures) is not int or max_failures < 1:
             raise ValueError("valid stage and positive max_failures required")
@@ -116,8 +119,13 @@ class DynamoDBRepository:
                     raise RepositoryConflict("different stage failures share a timestamp")
                 return None
             counter = STAGE_COUNTERS[stage]
-            count = integer(item.get(counter, 0), counter) + 1
+            previous = integer(item.get(counter, 0), counter)
+            if expected_failures is not None and previous != expected_failures:
+                raise RepositoryBusy("failure checkpoint changed during source retry")
+            count = previous + 1
             sets = {counter: count, "failure_stage": stage, "failure_error": error, "failure_at": at}
+            if source_retry is not None:
+                sets["source_retry"] = source_retry.to_record()
             # Phase 3 diagnostic observations may be newer than an incoming stage
             # observation; the separate stage budget must not rewind that history.
             if item.get("last_error_at") is None or item["last_error_at"] < at:
@@ -127,8 +135,46 @@ class DynamoDBRepository:
                 sets.update(terminal_stage=stage, terminal_error=error,
                             terminal_error_type=error_type, terminal_at=at,
                             pending_work_kind="DEAD_LETTER")
+                retry = source_retry or (SourceRetry.from_record(item["source_retry"]) if "source_retry" in item else None)
+                if retry is not None and retry.active:
+                    sets["source_retry"] = replace(retry, phase="exhausted",
+                        finished_at=max(datetime.fromisoformat(at), retry.last_404_at)).to_record()
             return sets, ()
         await self._update(key, decide, validate)
+
+    async def _change_source_retry(self, key, stage, before, after, *, validate, current_stage, expire=False):
+        """Fence a deferred attempt/expiry without counting a fictitious failure."""
+        applied = False
+        def decide(item):
+            nonlocal applied
+            applied = False
+            if "terminal_at" in item or current_stage(item) != stage:
+                return None
+            existing = item.get("source_retry")
+            if existing == after.to_record():
+                applied = True  # Lost acknowledgment of this exact update.
+                return None
+            if existing != before.to_record():
+                return None
+            sets = {"source_retry": after.to_record()}
+            if expire:
+                sets.update(terminal_stage=item["failure_stage"], terminal_error=item["failure_error"],
+                    terminal_error_type="SECHTTPError", terminal_at=item["failure_at"],
+                    pending_work_kind="DEAD_LETTER")
+            applied = True
+            return sets, ()
+        await self._update(key, decide, validate)
+        return applied
+
+    @staticmethod
+    def _source_resolved(item, stage, at):
+        if "source_retry" not in item:
+            return {}
+        retry = SourceRetry.from_record(item["source_retry"])
+        if retry.stage != stage or not retry.active:
+            return {}
+        return {"source_retry": replace(retry, phase="resolved",
+            finished_at=max(datetime.fromisoformat(at), retry.last_404_at)).to_record()}
 
     async def _mark_dead_lettered(self, key, at, validate):
         at = timestamp(at)
