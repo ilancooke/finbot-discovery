@@ -194,6 +194,7 @@ def test_snapshot_resolves_log_arn_before_comparing_execution_policy(aws, monkey
     monkeypatch.setattr(delivery_aws,'service_contract',lambda *args:actual)
     observed=deepcopy(document);observed['Statement'][0]['Resource']=log_arn
     monkeypatch.setattr(aws,'iam',SimpleNamespace(
+        close=lambda:None,
         get_open_id_connect_provider=lambda **kwargs:dict(Url='token.actions.githubusercontent.com',ClientIDList=['sts.amazonaws.com'],ThumbprintList=[]),
         get_role_policy=lambda **kwargs:dict(PolicyDocument=observed)))
     assert aws.snapshot(runner)['runtime_policies']['Policy']==observed
