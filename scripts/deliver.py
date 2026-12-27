@@ -21,7 +21,7 @@ import zipfile
 from urllib.request import Request, urlopen
 
 from scripts.delivery_core import (Blocked, REPOSITORY, COMPATIBILITY, canonical, sha256, require, release_id,
-    verify_image_manifest, classify, safe_summary, code_neutral, single)
+    verify_image_manifest, classify, safe_summary, code_neutral, single, preserve_cdk_analytics)
 from scripts.delivery_aws import AWS, resolve
 from scripts.release import comparable, release_signals
 
@@ -80,7 +80,7 @@ def archive_assembly(directory):
     return output.getvalue()
 
 
-def synthesize(directory, digest, private, settings):
+def synthesize(directory, digest, private, settings, *, baseline=None):
     public = json.loads((ROOT/'infra/cdk/config.prod.json').read_text())
     public['image_digest'] = digest
     require(public['region'] == settings['region'] and public['prefix']+'-'+public['environment'] == 'finbot-prod', 'wrong_config_target')
@@ -101,6 +101,10 @@ def synthesize(directory, digest, private, settings):
         error.add_note((error.stdout+error.stderr).decode(errors='replace'))
         raise
     templates = {kind:json.loads((output/f'finbot-prod-{kind}.template.json').read_text()) for kind in ('state','runtime')}
+    if baseline is not None:
+        templates = preserve_cdk_analytics(baseline, templates)
+        for kind, template in templates.items():
+            write_private(output/f'finbot-prod-{kind}.template.json',canonical(template))
     return templates, archive_assembly(output)
 
 
@@ -195,7 +199,8 @@ def prepare(aws, *, identifier, commit, directory, manifest=None, published_dige
         else:
             manifest, digest = receipt['manifest'], baseline['digest']
         private = json.loads(os.environ.pop('FILINGS_PRIVATE_CONFIG_JSON'))
-        target, assembly = synthesize(directory, digest, private, aws.settings)
+        target, assembly = synthesize(directory, digest, private, aws.settings, baseline=baseline['templates'])
+    PRIVATE_CONTEXT['prepared_target'] = target
     verify_image_manifest(manifest)
     aws.image(digest,manifest)
     verify_target(target, baseline, digest, aws.settings)
@@ -449,6 +454,9 @@ def entry(argv=None):
         if isinstance(error,Blocked):
             public_error = str(error)
         traceback.print_exc(file=captured)
+        if PRIVATE_CONTEXT.get('prepared_target'):
+            captured.write('\nPrepared target (private diagnostic only):\n')
+            captured.write(canonical(PRIVATE_CONTEXT['prepared_target']).decode())
         # Checkpoint remains private on every failure, including cancellation.
         if getattr(aws,'last_checkpoint',None):
             captured.write(json.dumps(aws.last_checkpoint))

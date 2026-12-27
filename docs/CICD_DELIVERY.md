@@ -132,6 +132,13 @@ and checked again. CloudFormation's aggregate rendering omits some S3 conditions
 IAM supplies the authoritative document. Trust, boundary, policy removals and
 unrelated changes block.
 
+Production planning preserves the installed `AWS::CDK::Metadata.Analytics` value.
+CDK includes the synthesizer's Python runtime in this non-operational telemetry,
+so workstation and hosted Linux values differ. Metadata inventory or unknown fields
+still block; application, IAM and operational resource comparisons remain strict.
+The private reviewed assembly contains the preserved value. Failed planning also
+retains its complete target in the private diagnostic for operator investigation.
+
 Application-only changes use the existing restricted ECS/ECR identity after genuine
 access proof. Infrastructure/tooling/mixed changes use `production-infrastructure`
 and an explicit own-stack CloudFormation executor; omitting it or supplying another

@@ -10,7 +10,7 @@ import zipfile
 import pytest
 
 from scripts.delivery_core import (Blocked, COMPATIBILITY, REPOSITORY, canonical, sha256, classify,
-    verify_image_manifest, safe_summary, file_sha256)
+    verify_image_manifest, safe_summary, file_sha256, preserve_cdk_analytics)
 from scripts.delivery_aws import resolve, bindings, service_contract, AWS
 from scripts import deliver
 from scripts.release import Release, comparable, registration, ReleaseError
@@ -190,6 +190,22 @@ def test_noop_image_auto_and_initial_permission_review():
     assert classify(old,old,tooling_changed=True,access_verified=True)[0]=='infrastructure'
 
 
+def test_cdk_telemetry_runtime_does_not_change_release_classification():
+    before=templates();after=templates(NEW)
+    for kind in ('state','runtime'):
+        before[kind]['Resources']['CDKMetadata']={'Type':'AWS::CDK::Metadata','Properties':{'Analytics':'local-python-3.14'}}
+        after[kind]['Resources']['CDKMetadata']={'Type':'AWS::CDK::Metadata','Properties':{'Analytics':'hosted-python-3.12'}}
+    target=preserve_cdk_analytics(before,after)
+    assert classify(before,target,access_verified=True,digest_changed=True)==('application','tested_image_only')
+    assert after['runtime']['Resources']['CDKMetadata']['Properties']['Analytics']=='hosted-python-3.12'
+    target['runtime']['Resources']['Task']['Properties']['TaskRoleArn']='unexpected-role'
+    with pytest.raises(Blocked):classify(before,target,access_verified=True,digest_changed=True)
+    after['runtime']['Resources']['CDKMetadata']['Properties']['Unknown']='unreviewed'
+    with pytest.raises(Blocked,match='unknown_cdk_metadata'):preserve_cdk_analytics(before,after)
+    after=deepcopy(before);after['state']['Resources'].pop('CDKMetadata')
+    with pytest.raises(Blocked,match='cdk_metadata_inventory_change'):preserve_cdk_analytics(before,after)
+
+
 def test_operational_and_mixed_changes_require_review():
     for image in (OLD,NEW):
         new=templates(image)
@@ -301,7 +317,7 @@ def test_plan_infrastructure_only_preserves_current_image(tmp_path,trusted,monke
     monkeypatch.setattr(deliver,'source_changes',lambda *args:(False,True))
     monkeypatch.setenv('FILINGS_PRIVATE_CONFIG_JSON','{}')
     observed=[]
-    def synth(directory,digest,private,settings):
+    def synth(directory,digest,private,settings,*,baseline=None):
         observed.append(digest);target=templates(digest)
         target['runtime']['Resources']['Alarm']['Properties']['Threshold']=20
         return target,archive(target)
@@ -315,7 +331,7 @@ def test_plan_infrastructure_only_preserves_current_image(tmp_path,trusted,monke
 def test_mixed_plan_uses_exact_tested_digest(tmp_path,trusted,monkeypatch):
     aws=FakeAWS(tmp_path);monkeypatch.setenv('FILINGS_PRIVATE_CONFIG_JSON','{}')
     observed=[]
-    def synth(directory,digest,private,settings):
+    def synth(directory,digest,private,settings,*,baseline=None):
         observed.append(digest);target=templates(digest);target['runtime']['Resources']['Task']['Properties']['Memory']='2048'
         return target,archive(target)
     monkeypatch.setattr(deliver,'synthesize',synth)

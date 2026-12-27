@@ -83,6 +83,19 @@ def single(template, kind):
     return values[0]
 
 
+def preserve_cdk_analytics(before, after):
+    """Keep installed non-operational CDK telemetry across synth platforms."""
+    result = deepcopy(after)
+    for kind in ('state','runtime'):
+        old={k:r for k,r in before[kind]['Resources'].items() if r['Type']=='AWS::CDK::Metadata'}
+        new={k:r for k,r in result[kind]['Resources'].items() if r['Type']=='AWS::CDK::Metadata'}
+        require(old.keys()==new.keys(), 'cdk_metadata_inventory_change')
+        for logical,resource in new.items():
+            require(set(resource.get('Properties',{}))==set(old[logical].get('Properties',{}))=={'Analytics'}, 'unknown_cdk_metadata')
+            resource['Properties']['Analytics']=old[logical]['Properties']['Analytics']
+    return result
+
+
 def code_neutral(template):
     value = clean_template(template)
     _, task = single(value, 'AWS::ECS::TaskDefinition')
