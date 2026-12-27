@@ -405,7 +405,7 @@ def entry(argv=None):
             identifier = commit+'-'+os.environ.get('GITHUB_RUN_ID','')+'-'+os.environ.get('GITHUB_RUN_ATTEMPT','')
             if args.operation == 'publish':
                 digest = publish(aws,args.artifact,commit,os.environ['CI_RUN_ID'],os.environ['CI_RUN_ATTEMPT'])
-                outcome = {'digest':digest}
+                outcome = {'result':'image_published', 'digest':digest}
                 with open(os.environ['GITHUB_OUTPUT'],'a') as output:
                     output.write('digest='+digest+'\n')
             elif args.operation == 'prepare' and os.environ.get('RECOVER_RELEASE'):

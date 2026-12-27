@@ -29,6 +29,26 @@ def image_manifest():
         platform='linux/arm64',compatibility=COMPATIBILITY,runtime_checks='passed')
 
 
+def test_publish_entry_writes_safe_summary_without_failing_after_push(tmp_path, monkeypatch, capsys):
+    # Exercise the CLI boundary with GitHub's real summary/output context. A
+    # successful ECR push must not turn into a failure while rendering its result.
+    monkeypatch.setenv('FILINGS_BINDINGS_JSON', '{}')
+    monkeypatch.setenv('GITHUB_SHA', COMMIT)
+    monkeypatch.setenv('GITHUB_RUN_ID', '123')
+    monkeypatch.setenv('GITHUB_RUN_ATTEMPT', '1')
+    monkeypatch.setenv('CI_RUN_ID', '123')
+    monkeypatch.setenv('CI_RUN_ATTEMPT', '1')
+    monkeypatch.setenv('GITHUB_OUTPUT', str(tmp_path/'outputs'))
+    monkeypatch.setenv('GITHUB_STEP_SUMMARY', str(tmp_path/'summary'))
+    monkeypatch.setattr(deliver, 'AWS', lambda settings: object())
+    monkeypatch.setattr(deliver.subprocess, 'check_output', lambda args, **kwargs: COMMIT if args[1]=='rev-parse' else '')
+    monkeypatch.setattr(deliver, 'publish', lambda *args: NEW)
+    assert deliver.entry(['publish', '--artifact', str(tmp_path)]) == 0
+    assert 'digest='+NEW in (tmp_path/'outputs').read_text()
+    assert 'Image or baseline evidence verified.' in (tmp_path/'summary').read_text()
+    assert json.loads(capsys.readouterr().out)['result'] == 'image_published'
+
+
 def templates(digest=OLD):
     task = {'Type':'AWS::ECS::TaskDefinition','DeletionPolicy':'Retain','UpdateReplacePolicy':'Retain',
         'Properties':{'Family':'finbot-ingestion','TaskRoleArn':'task-role','ExecutionRoleArn':'execution-role',
