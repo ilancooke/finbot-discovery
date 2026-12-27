@@ -54,16 +54,19 @@ def test_archive_and_oidc_exact_subjects(tmp_path):
 
 def test_only_infra_can_update_exact_stacks_with_explicit_executor(tmp_path):
     template,setup=synth_delivery(tmp_path)
-    policies=resources(template,'AWS::IAM::Policy')
+    managed=resources(template,'AWS::IAM::ManagedPolicy')
+    overflow={k:v for k,v in managed.items() if k.startswith('InfrastructureOverflowPolicy')}
+    policies={**resources(template,'AWS::IAM::Policy'),**overflow}
+    update_grants=0
     for name,resource in policies.items():
         ss=resource['Properties']['PolicyDocument']['Statement']
         updates=[s for s in ss if s['Effect']=='Allow' and 'cloudformation:UpdateStack' in actions(s)]
-        if name.startswith('InfrastructureDefaultPolicy'):
-            assert len(updates)==1
-            update=updates[0]
-            assert 'finbot-prod-state' in json.dumps(update['Resource']) and 'finbot-prod-runtime' in json.dumps(update['Resource'])
-            assert update['Condition']['Null']['cloudformation:RoleArn']=='false'
-            assert 'cloudformation:RoleArn' in update['Condition']['ArnEquals']
+        if name.startswith(('InfrastructureDefaultPolicy','InfrastructureOverflowPolicy')):
+            update_grants+=len(updates)
+            for update in updates:
+                assert 'finbot-prod-state' in json.dumps(update['Resource']) and 'finbot-prod-runtime' in json.dumps(update['Resource'])
+                assert update['Condition']['Null']['cloudformation:RoleArn']=='false'
+                assert 'cloudformation:RoleArn' in update['Condition']['ArnEquals']
         else:assert not updates
         for s in ss:
             if s['Effect']!='Allow':continue
@@ -72,7 +75,10 @@ def test_only_infra_can_update_exact_stacks_with_explicit_executor(tmp_path):
             if 'iam:PutRolePolicy' in actions(s):
                 assert name.startswith('InfrastructureExecutor')
                 assert set(s['Resource'])=={setup['task_role_arn'],setup['execution_role_arn']}
-    assert len(resources(template,'AWS::IAM::ManagedPolicy'))==2
+    assert update_grants==1
+    assert len(overflow)==1 and len(managed)==3
+    assert next(iter(overflow.values()))['Properties']['Roles']==[{'Ref':'InfrastructureE3CED866'}]
+    assert policies['ExistingApplicationPolicyAA1E6463']['Properties']['PolicyName']=='ExistingApplicationPolicyAA1E6463'
     # SDK catalogue has false-positive dependent actions. They must not become grants.
     assert not any(s['Effect']=='Allow' and set(actions(s)) & {'ecr:CreateRepository','ecr:BatchImportUpstreamImage','s3:GetObjectAcl','kms:Decrypt'} for s in statements(template))
 

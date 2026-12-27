@@ -123,6 +123,15 @@ template. It still rejects changed or unknown controls and pins the complete
 observed deployment configuration in the release snapshot. This does not update
 the live service settings.
 
+Access verification fingerprints CDK's own infrastructure overflow managed policy,
+including its default-version document, and rejects unrelated managed attachments.
+CloudFormation reports the access stack's one extra inline metadata policy on the
+existing release role as aggregate role drift. Only that named policy addition is
+accepted, with its complete actual IAM document pinned in the access fingerprint
+and checked again. CloudFormation's aggregate rendering omits some S3 conditions;
+IAM supplies the authoritative document. Trust, boundary, policy removals and
+unrelated changes block.
+
 Application-only changes use the existing restricted ECS/ECR identity after genuine
 access proof. Infrastructure/tooling/mixed changes use `production-infrastructure`
 and an explicit own-stack CloudFormation executor; omitting it or supplying another

@@ -78,10 +78,50 @@ def test_drift_excludes_only_intentional_service_inputs(aws,monkeypatch):
         stub.assert_no_pending_responses()
 
 
+@pytest.mark.parametrize('fault',[None,'other_policy','document','trust','removed','other_role'])
+def test_only_exact_externally_owned_access_policy_addition_is_accepted(aws,monkeypatch,fault):
+    from scripts.delivery_aws import APPLICATION_METADATA_POLICY
+    role=aws.settings['application_role_arn'].rsplit('/',1)[1]
+    document={'Version':'2012-10-17','Statement':[{'Effect':'Deny','Action':'sts:AssumeRole','Resource':'*'}]}
+    added={'PolicyName':APPLICATION_METADATA_POLICY,'PolicyDocument':json.dumps(document)}
+    item=dict(LogicalResourceId='ReleaseRole',ResourceType='AWS::IAM::Role',StackResourceDriftStatus='MODIFIED',
+        PropertyDifferences=[dict(PropertyPath='/Policies/0',DifferenceType='ADD',ActualValue=json.dumps(added))])
+    stack=dict(template={'Resources':{'ReleaseRole':{'Type':'AWS::IAM::Role','Properties':{}}}},physical={'ReleaseRole':role})
+    if fault=='other_policy':added['PolicyName']='Unreviewed';item['PropertyDifferences'][0]['ActualValue']=json.dumps(added)
+    if fault=='trust':item['PropertyDifferences'][0]['PropertyPath']='/AssumeRolePolicyDocument'
+    if fault=='removed':item['PropertyDifferences'][0]['DifferenceType']='REMOVE'
+    if fault=='other_role':stack['physical']['ReleaseRole']='OtherRole'
+    aws._access_documents={role:{'inline':{APPLICATION_METADATA_POLICY:deepcopy(document)}}}
+    monkeypatch.setattr(aws,'access_fingerprint',lambda:'pinned-access')
+    if fault=='document':document={'Statement':[]}
+    monkeypatch.setattr(aws.iam,'get_role_policy',lambda **kwargs:{'PolicyDocument':document})
+    if fault:
+        with pytest.raises(Blocked):aws._known_access_drift(stack,item)
+    else:aws._known_access_drift(stack,item)
+
+
 def test_wrong_assumed_delivery_role_is_rejected(aws):
     with Stubber(aws.sts) as stub:
         stub.add_response('get_caller_identity',{'Account':'123456789012','UserId':'example','Arn':'arn:aws:sts::123456789012:assumed-role/administrator/session'},{})
         with pytest.raises(Blocked,match='wrong_delivery_identity'):aws.verify_account('plan')
+
+
+def test_only_own_infrastructure_overflow_policy_is_fingerprinted(aws):
+    role='finbot-filings-delivery-infrastructure'
+    arn='arn:aws:iam::123456789012:policy/finbot-filings-delivery-access-InfrastructureOverflowPolicy10C18BEF9-example'
+    attached={'AttachedPolicies':[{'PolicyName':'own-overflow','PolicyArn':arn}]}
+    document={'Version':'2012-10-17','Statement':[{'Effect':'Deny','Action':'sts:AssumeRole','Resource':'*'}]}
+    with Stubber(aws.iam) as stub:
+        stub.add_response('list_attached_role_policies',attached,{'RoleName':role})
+        stub.add_response('get_policy',{'Policy':{'DefaultVersionId':'v2'}},{'PolicyArn':arn})
+        stub.add_response('get_policy_version',{'PolicyVersion':{'Document':json.dumps(document)}},{'PolicyArn':arn,'VersionId':'v2'})
+        assert aws._attached_documents(role)=={arn:document}
+        for name,bad_arn in [(role,'arn:aws:iam::aws:policy/AdministratorAccess'),
+                             ('finbot-filings-delivery-plan',arn)]:
+            stub.add_response('list_attached_role_policies',{'AttachedPolicies':[{'PolicyName':'unapproved','PolicyArn':bad_arn}]},{'RoleName':name})
+            with pytest.raises(Blocked,match='unexpected_managed_policy'):
+                aws._attached_documents(name)
+        stub.assert_no_pending_responses()
 
 
 def github_rows():

@@ -93,10 +93,11 @@ class DeliveryAccessStack(Stack):
                     allow(identity,sorted(actions),read_resources[service])
             allow(identity,['cloudformation:BatchDescribeTypeConfigurations'],['*'])
             sdk(identity,['iam:GetRole','iam:GetRolePolicy','iam:ListRolePolicies','iam:ListAttachedRolePolicies'],role_arns)
-            sdk(identity,['iam:GetPolicy','iam:GetPolicyVersion'],[b.managed_policy_arn for b in boundaries.values()])
+            sdk(identity,['iam:GetPolicy','iam:GetPolicyVersion'],[b.managed_policy_arn for b in boundaries.values()]+
+                [f'arn:aws:iam::{account}:policy/finbot-filings-delivery-access-InfrastructureOverflowPolicy*'])
             sdk(identity,['iam:GetOpenIDConnectProvider'],[provider.open_id_connect_provider_arn])
         cf_read = ['cloudformation:DescribeStacks','cloudformation:GetTemplate','cloudformation:ListStackResources',
-                   'cloudformation:DetectStackDrift','cloudformation:DetectStackResourceDrift']
+                   'cloudformation:DetectStackDrift','cloudformation:DetectStackResourceDrift','cloudformation:DescribeStackResourceDrifts']
         for kind,role in roles.items():
             sdk(role,cf_read,stack_arns)
             sdk(role,['cloudformation:DescribeStackDriftDetectionStatus'],['*'])

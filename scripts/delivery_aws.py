@@ -19,6 +19,7 @@ PROOF_CHECKS = ("independent_workflow_protection", "pointer_scope_verified", 'ap
                 'deny_other_task_roles', 'deny_bootstrap', 'deny_access_stack', 'exact_provider_path_verified',
                 'baseline_seed_verified', 'github_gates_verified', 'singleton_restoration_verified')
 STABLE = {'CREATE_COMPLETE', 'UPDATE_COMPLETE', 'UPDATE_ROLLBACK_COMPLETE'}
+APPLICATION_METADATA_POLICY = 'ExistingApplicationPolicyAA1E6463'
 
 
 def bindings(value):
@@ -219,12 +220,45 @@ class AWS(History):
             for _ in range(90):
                 response = self.cf.describe_stack_drift_detection_status(StackDriftDetectionId=token)
                 if response['DetectionStatus'] == 'DETECTION_COMPLETE':
-                    require(response['StackDriftStatus'] == 'IN_SYNC', 'unexplained_drift')
+                    if response['StackDriftStatus'] != 'IN_SYNC':
+                        changed = []
+                        args = dict(StackName=name, StackResourceDriftStatusFilters=['MODIFIED','DELETED'])
+                        while True:
+                            page = self.cf.describe_stack_resource_drifts(**args)
+                            changed.extend(page['StackResourceDrifts'])
+                            if not page.get('NextToken'):
+                                break
+                            args['NextToken'] = page['NextToken']
+                        require(response['StackDriftStatus'] == 'DRIFTED' and changed, 'unexplained_drift')
+                        for item in changed:
+                            self._known_access_drift(stack, item)
                     break
                 require(response['DetectionStatus'] != 'DETECTION_FAILED', 'drift_check_failed')
                 sleep(2)
             else:
                 raise Blocked('drift_timeout')
+
+    def _known_access_drift(self, stack, item):
+        # The separately administered access stack owns this one extra inline
+        # policy on the existing release role. CF reports it as an aggregate ADD.
+        # All trust/boundary/removal/other-policy differences remain blocking.
+        logical = item['LogicalResourceId']
+        role = self.settings['application_role_arn'].rsplit('/',1)[1]
+        resource = stack['template']['Resources'].get(logical, {})
+        differences = item.get('PropertyDifferences', [])
+        require(resource.get('Type') == item['ResourceType'] == 'AWS::IAM::Role'
+            and stack['physical'].get(logical) == role and item['StackResourceDriftStatus'] == 'MODIFIED'
+            and not resource.get('Properties',{}).get('Policies') and differences, 'unexplained_drift')
+        for difference in differences:
+            require(difference['DifferenceType'] == 'ADD' and re.fullmatch(r'/Policies/[0-9]+',difference['PropertyPath']), 'unexplained_drift')
+            added = json.loads(difference['ActualValue'])
+            require(set(added) == {'PolicyName','PolicyDocument'} and added['PolicyName'] == APPLICATION_METADATA_POLICY, 'unexplained_drift')
+            actual = self.iam.get_role_policy(RoleName=role, PolicyName=APPLICATION_METADATA_POLICY)['PolicyDocument']
+            self.access_fingerprint()
+            # The CF aggregate renderer omits some S3 conditions. IAM is the
+            # authority: compare the complete document to this job's pinned read,
+            # whose hash must match the separately approved proof before auto apply.
+            require(canonical(actual) == canonical(self._access_documents[role]['inline'][APPLICATION_METADATA_POLICY]), 'access_policy_drift')
 
     def snapshot(self, runner):
         state, runtime = self.stack(self.settings['state_stack']), self.stack(self.settings['runtime_stack'])
@@ -312,17 +346,32 @@ class AWS(History):
             self._access = self._read_access()
         return self._access
 
+    def _attached_documents(self, name):
+        attached = self.iam.list_attached_role_policies(RoleName=name)
+        require(not attached.get('IsTruncated') and len(attached['AttachedPolicies']) <= 1, 'unexpected_managed_policy')
+        result = {}
+        for policy in attached['AttachedPolicies']:
+            arn = policy['PolicyArn']
+            # CDK moves excess inline statements into its own managed overflow
+            # policy at IAM's aggregate inline-size limit. Pin that exact policy's
+            # default-version content; do not allow arbitrary managed grants.
+            require(name == 'finbot-filings-delivery-infrastructure' and re.fullmatch(
+                f"arn:aws:iam::{self.settings['account']}:policy/finbot-filings-delivery-access-InfrastructureOverflowPolicy[0-9A-F]+-[A-Za-z0-9]+", arn),
+                'unexpected_managed_policy')
+            version = self.iam.get_policy(PolicyArn=arn)['Policy']['DefaultVersionId']
+            result[arn] = self.iam.get_policy_version(PolicyArn=arn, VersionId=version)['PolicyVersion']['Document']
+        return result
+
     def _read_access(self):
         result = {}
         names = [self.settings['application_role_arn'].rsplit('/',1)[1], 'finbot-filings-delivery-plan',
                  'finbot-filings-delivery-infrastructure','finbot-filings-infrastructure-executor']
         for name in names:
             role = self.iam.get_role(RoleName=name)['Role']
-            attached = self.iam.list_attached_role_policies(RoleName=name)
-            require(not attached.get('IsTruncated') and not attached['AttachedPolicies'], 'unexpected_managed_policy')
+            attached = self._attached_documents(name)
             policies = self.iam.list_role_policies(RoleName=name)
             require(not policies.get('IsTruncated'), 'unexpected_policy_pagination')
-            result[name] = {'trust':role['AssumeRolePolicyDocument'], 'boundary':role.get('PermissionsBoundary'),
+            result[name] = {'trust':role['AssumeRolePolicyDocument'], 'boundary':role.get('PermissionsBoundary'), 'managed':attached,
                 'inline':{p:self.iam.get_role_policy(RoleName=name, PolicyName=p)['PolicyDocument'] for p in sorted(policies['PolicyNames'])}}
         for kind, key in [('task','task_role_arn'), ('execution','execution_role_arn')]:
             role = self.iam.get_role(RoleName=self.settings[key].rsplit('/',1)[1])['Role']
@@ -333,6 +382,7 @@ class AWS(History):
             policy = self.iam.get_policy(PolicyArn=arn)['Policy']
             result[kind] = {'trust':role['AssumeRolePolicyDocument'], 'boundary':self.iam.get_policy_version(
                 PolicyArn=arn, VersionId=policy['DefaultVersionId'])['PolicyVersion']['Document']}
+        self._access_documents = result
         return sha256(canonical(result))
 
     def proof(self):
