@@ -1,7 +1,8 @@
 # GitHub delivery installation
 
-Phase 3 is implemented locally and is not installed or enabled. Routine delivery
-after the reviewed rollout is **push main and watch CI**. Infrastructure/mixed
+The package-owned delivery access and protected environments are installed.
+See [CICD_DELIVERY](../../docs/CICD_DELIVERY.md) for current activation status.
+Routine delivery, when enabled, is **push main and watch CI**. Infrastructure/mixed
 changes need one approval in GitHub; the pipeline handles the stop/apply/start.
 Use [CICD_DELIVERY](../../docs/CICD_DELIVERY.md) for the full migration contract.
 Historical setup commands are preserved in [DELIVERY_HISTORY](../../docs/DELIVERY_HISTORY.md).
