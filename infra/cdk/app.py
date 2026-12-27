@@ -1,7 +1,7 @@
-"""Manual infrastructure application. Default inputs are synth-only fixtures."""
+"""Offline infrastructure application. Default inputs are synth-only fixtures."""
 import os
 from pathlib import Path
-from aws_cdk import App, Environment
+from aws_cdk import App, Environment, DefaultStackSynthesizer
 from config import InfraConfig
 from state_stack import StateStack
 from ingestion_stack import IngestionStack
@@ -18,8 +18,12 @@ def main():
     config = InfraConfig.read(config_path, private_path=private_path)
     app = App()
     env = Environment(account=config.account, region=config.region)
-    state = StateStack(app, config.name + "-state", config=config, env=env)
-    IngestionStack(app, config.name + "-runtime", config=config, state=state, env=env)
+    delivery = os.environ.get("FINBOT_DELIVERY_SYNTH") == "true"
+    def options():
+        return {"synthesizer": DefaultStackSynthesizer(generate_bootstrap_version_rule=False)} if delivery else {}
+    state = StateStack(app, config.name + "-state", config=config, env=env, **options())
+    IngestionStack(app, config.name + "-runtime", config=config, state=state, env=env,
+                   delivery_boundaries=delivery, **options())
     app.synth()
 
 

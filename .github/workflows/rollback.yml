@@ -1,0 +1,24 @@
+name: Roll back application
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Retained successful compatible release ID
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  rollback:
+    if: >-
+      github.ref == 'refs/heads/main' && vars.FINBOT_DELIVERY_ENABLED == 'true' &&
+      vars.FILINGS_DELIVERY_V2_ENABLED == 'true'
+    uses: ./.github/workflows/infra.yml
+    with:
+      rollback_release: ${{ inputs.release }}
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    secrets: inherit

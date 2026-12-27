@@ -1,6 +1,6 @@
 # SEC document acquisition architecture
 
-The pending co-registrant compatibility fix recognizes aliases only in SEC index
+The co-registrant compatibility fix recognizes aliases only in SEC index
 document tables. Both CIKs must be labelled filers, directory identity and exact
 accession must agree, and the basename must be in the directory. Canonical issuer
 download URLs and identities are retained. Body/image link rules are unchanged.
@@ -646,19 +646,31 @@ production latency commitments justify explicit activation. Other alarms remain
 independent. See ADR 021. Atomic local heartbeat health is separate from calendar scope/age and
 provider readiness; no inbound health API is exposed.
 
-CDK owns retained state and a stopped-by-default ARM64 runtime. GitHub owns tested
-application revisions through scoped OIDC; infrastructure remains manual. Keep
-one active process, immutable digest releases and the explicit STOPPED handoff.
-One `ci.yml` workflow validates direct main pushes and transfers the tested ARM64
-image to a serialized production release job. `scripts/release.py` owns publication,
-current-main checks and the existing stop/wait/start/restore sequence. Routine
-delivery requires no manual shutdown or environment approval after one-time
-GitHub setup; intentionally paused services stay paused. See ADR 025 and the
-[application delivery runbook](DEPLOYMENT.md#github-application-delivery-and-activation).
-Production deployment settings are tracked in `infra/cdk/config.prod.json`;
-account and contact inputs are supplied separately through the ignored local
-file. The loader permits only those private fields, preventing hidden overrides
-of the cutoff or image. See ADR 015 and the runbook for file selection.
+CDK owns retained state and a stopped-by-default ARM64 runtime. The locally
+implemented delivery pipeline uses one coordinator for tested images, private
+production planning, infrastructure approval, deployment and rollback. Installation
+has not occurred. After the separately reviewed rollout, successful main CI transfers
+its exact tested image; protected planning compares actual templates/state and
+resolves the current baseline output from CloudFormation. The routine application
+identity retains its scoped ECS/ECR handoff authority. A separate reviewed identity
+uses an explicit constrained CloudFormation executor for supported state/runtime
+updates. Delivery access, maximum runtime permissions boundaries and shared bootstrap
+remain separately administered. See ADR 029 and [CICD_DELIVERY](CICD_DELIVERY.md).
+
+One lock spans publishing, planning, review, application, infrastructure and rollback.
+Every approved candidate pins the deployed baseline, access, artifact and private
+assembly. Stale or changed inputs block mutation. Infrastructure handoff proves
+STOPPED before state/runtime application, settles the reviewed revision at zero,
+and restores only the previous intended count. Partial failure restores the old
+application only after compatibility proof; otherwise it stays paused. Retained
+ECR digests and immutable private receipts support rollback with current tooling
+and current settings. Source-retry-compatible checkpoint readers remain mandatory.
+
+Production operational settings remain tracked in `infra/cdk/config.prod.json`.
+The pipeline chooses the verified current/tested digest rather than its historical
+image pin. Account/contact inputs remain separate protected configuration; the
+loader rejects hidden operational overrides. Public validation uses synthetic
+settings; production assemblies, detailed diffs/errors and configuration stay private.
 The filing-topic cutover retains the legacy topic/export until a separate
 retirement migration. Its runtime output preserves the old strong import while
 publication/configuration use only the new topic; see ADR 020 and the runbook.

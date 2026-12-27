@@ -1,0 +1,268 @@
+# Delivery automation
+
+Observation date: 2026-12-26 America/Phoenix (2026-12-27 UTC).
+Phase 0 recorded the proposed boundaries below. Phase 3 is now implemented and
+verified locally; see the implementation section below. No replacement pipeline
+was published or cloud configuration changed. Existing live authorization rules
+remain in force.
+
+Current CI delivers main pushes when the existing delivery flag is enabled.
+Publishing even these documentation/specification changes is therefore a release
+operation to coordinate separately. Phase 0 did not commit or push this work.
+
+## Verified baseline
+
+Runtime: ECS/Fargate ARM64.
+
+The service was running one healthy task at revision 42, against CDK baseline revision 41. Their task configurations matched except for the image. The current application source matches main; the image-building commit differs only in subsequent deployment settings. Source retries are enabled, and the saved fixed ingestion cutoff is unchanged.
+
+The current running image/task is the pre-migration rollback seed. Older images that cannot read source-retry checkpoint metadata are excluded. The existing application release identity has no CloudFormation deployment rights; retain that separation.
+
+These are dated observations, not constants to put into a deployment workflow.
+Exact artifact locations, object versions, checksums, task/alias identities,
+configuration fingerprints and inspection receipts are kept in the private
+workspace phase-0 inventory outside Git. No source ZIP or secret/configuration
+contents were exported. No production rollback or message test was performed.
+Revalidate and archive the seed before the first automated release.
+
+## Release boundary
+
+Only a tested ingestion image change with the same task configuration and the existing singleton handoff. Preserve the intended count; an already paused service remains paused.
+
+One mixed code/infrastructure push takes one ordered, approval-gated release path.
+No-op changes avoid deployment. Unknown differences require review; stale plans,
+wrong checksums/identities, unexplained drift and incompatible rollback targets
+block mutation until investigated and replanned. Filename filters alone cannot
+authorize deployment.
+
+Use an exact tested artifact, preserve deployed operational state and history,
+and verify the actual deployed identity and health. Rollback uses current workflow
+code and a verified compatible retained application artifact, while preserving
+current settings. Storage rollback and historical replay are separate operations.
+
+## Reviewable setup specification
+
+[`infra/delivery/phase0-setup.json`](../infra/delivery/phase0-setup.json) contains
+proposed GitHub environment API bodies, the main-only branch rule, exact immutable
+OIDC subjects, role capabilities, approval/blocking rules and activation conditions.
+It is not an executable IAM/CloudFormation template and no current workflow reads
+it. Actual access/archive infrastructure and workflow integration belong to this
+package's implementation phase.
+
+The proposed identities are plan, automatic application and reviewer-gated
+infrastructure, each with a distinct environment subject. The infrastructure gate
+has an explicit reviewer and administrator bypass disabled. The application path
+cannot assume generic bootstrap roles, alter IAM/operational configuration, or
+execute privileged existing change sets. For Lambda, routine updates must explicitly
+use a constrained application execution role; omitting it must not reuse the
+stack's current privileged role. Restricting PassRole alone is insufficient.
+
+Keep production configuration/templates/detailed diffs private, including failure
+output. Public CI uses synthetic settings; public summaries use allowlisted fields.
+The planner must not read provider credentials or mutate business/runtime state.
+Candidate archive writes are limited to the package's private candidate prefix.
+
+## Implementation and activation
+
+Run the package's documented offline compile, full tests and distribution build
+checks for changes to these specifications. Keep target-native artifact execution
+in hosted CI. The new security-contract tests validate the proposed setup's
+boundaries; they do not claim live IAM enforcement or activate standing authority.
+
+Before enabling automation: prepare/review the actual package-owned roles and
+archive, prove the effective access boundaries, seed the verified rollback artifact,
+recheck private settings and deploy through the separately authorized migration.
+Preserve the existing service, subscriptions and operational state throughout.
+
+## Phase 3 implementation (2026-12-27)
+
+The package-owned replacement is implemented locally. The phase-0 observations and
+setup specification above remain dated evidence. No workflow was published, live
+flag changed, access installed, image pushed, service stopped or AWS stack updated.
+The legacy live pipeline remains active until separately migrated. The replacement
+requires the existing emergency flag and new `FILINGS_DELIVERY_V2_ENABLED=true`;
+the new flag is missing/false by default.
+
+### Release path
+
+The owner-gated **Qualify restricted application delivery** workflow is a one-time
+installation check. While automatic mode is disabled, it redeploys the same verified
+image through the actual application identity, checks effective permission denials
+and conditional journal writes, and verifies the singleton count and settings were
+preserved. Its successful evidence does not itself enable automation; the installer
+must independently verify GitHub/App/provider gates before writing authorization.
+It does not perform a rollback or business replay and refuses post-activation use.
+
+`ci.yml` keeps the credential-free application/CDK/workflow checks and hosted native
+ARM64 image lifecycle/heartbeat-volume validation. It exports the tested image once,
+with source/run/attempt, image config ID, tar checksum, architecture and explicit
+checkpoint compatibility evidence. The CI tar/manifest has 14-day retention.
+
+`infra.yml` is the one coordinator and concurrency owner. It supports a local CI
+call and exact current-main retry. It verifies tar/provenance, loads and publishes
+that exact image, verifies ECR's config ID and resolves its immutable digest. It never
+builds a production image. Publishing an otherwise unused image during no-op or
+infrastructure-only validation is allowed; only the selected verified digest deploys.
+
+Protected planning checks exact GitHub main/environment gates, account, installed
+access, drift and a known durable baseline. It resolves the changing baseline from
+CloudFormation outputs directly. Source paths conservatively add a tooling-review
+hint; actual target resource/configuration changes decide the route. For
+infrastructure-only/no-code changes it keeps the verified current image. Mixed
+changes select the exact tested compatible image and one reviewed assembly.
+
+The plan pins complete state/runtime templates, physical identities, stack/output
+state, actual task revision/configuration/intended count, current image, effective
+access fingerprint, protected bindings, target digest and private assembly checksum/
+object version. Apply rechecks these and main immediately before handoff. Changed
+or stale inputs block; approval does not permit silent re-synthesis/replanning.
+
+Application-only changes use the existing restricted ECS/ECR identity after genuine
+access proof. Infrastructure/tooling/mixed changes use `production-infrastructure`
+and an explicit own-stack CloudFormation executor; omitting it or supplying another
+executor is denied. Image-only delivery does not call CloudFormation or introduce
+hotswap drift. The intentionally independent application revision/count is verified
+against CDK's current baseline and declared service settings.
+
+The infrastructure sequence is observed STOPPED → state → runtime → observed
+STOPPED → verify new baseline → settle revision at zero → restore captured count →
+exact digest/HEALTHY/configuration verification. The new CF-created baseline task is
+used directly, avoiding a redundant task revision and nested recovery deadlines.
+The existing `release.py` handoff/restoration is retained for application releases.
+An already paused service stays paused; no workflow requests first activation.
+
+### Supported changes and recovery boundaries
+
+Supported reviewed changes include task CPU/memory and permitted operational
+environment settings, own task/execution inline policies within installer-owned
+maximum boundaries, alarm thresholds/action enablement and new default-named alarms,
+log/queue retention increases and backup-preserving settings. Preserve all existing
+logical IDs, physical data/network identity, exports and retained state. The initial
+boundary/task-retention/bootstrap-rule reconciliation belongs to installation.
+
+New/replaced/deleted data/network/access resources, changed exports, subscriptions,
+cutoff/contact/data destinations, source-retry activation, runtime/platform/health
+contract upgrades and other unsupported changes block before interruption and need
+a separately reviewed migration. Delivery cannot expand its own authority or modify
+the maximum boundaries/shared bootstrap. This deliberately bounded executor does
+not promise arbitrary CloudFormation template changes through one click.
+
+On partial failure, re-quiesce and inspect actual stable templates, physical resource
+identity and task configuration. Restore the previous application/count only after
+compatibility proof. Otherwise leave paused, preserving the successful state change
+and private recovery checkpoint. If task visibility or pause/restoration cannot be
+proved, report `failed_pause_unverified` rather than claiming the service is stopped. No storage reversal, checkpoint deletion, business
+replay, queue redrive, SEC/Yahoo check, test notification or paid operation occurs.
+Forced runner termination remains an operational limit, not a success claim.
+
+### Retained evidence and rollback
+
+A package-owned private, versioned, SSE-S3 archive requires TLS, explicit encryption
+and conditional create-only evidence writes. It retains all releases/checkpoints initially,
+with no automatic expiration or deletion grant. Complete assemblies/configuration/
+errors remain private. Public summaries contain only fixed result/reason codes,
+source/release IDs, route, resource types and recovery outcome; detailed exceptions
+are captured privately on failure. GitHub receives only the tested CI image/manifest,
+never a production assembly or raw diff. Checkpoints precede every mutation, are
+mode 600 locally and are durably archived under opaque diagnostic keys.
+
+A successful release stores its exact reviewed assembly/bundle and writes the verified
+receipt last. Partial archives are not rollback candidates. `rollback.yml` selects a
+retained successful release ID and calls the same current-main coordinator. It uses
+the retained compatible ECR digest with current infrastructure/settings, not an old
+full stack or expired CI tar. Configuration/checkpoint compatibility mismatches block.
+The installer must seed the verified current source-retry-compatible baseline first.
+
+### Permissions and drift coverage
+
+`infra/cdk/delivery_access.py` is separately administered. It adds planner and gated
+infrastructure identities, preserves the existing application identity, and attaches
+only needed metadata/archive permissions to that existing role. Runtime maximum
+boundaries are installer-reviewed and unchanged by delivery. Exact immutable OIDC
+subjects, main-only environments and no administrator bypass are mandatory. The
+application has no infrastructure deployment authority; the infrastructure caller
+can pass only the constrained executor or the two existing ECS task roles.
+
+The source-based SDK action catalogue was generated with `iam-policy-autopilot 0.5.0`;
+raw baseline output stays private. Policies grant a narrowed subset, not dependent
+false positives (for example repository creation or KMS/object ACL changes).
+Provider capabilities are checked separately with CloudFormation `DescribeType`.
+A reproducible catalogue command, with private account/region inputs, is:
+
+```bash
+DISABLE_IAM_POLICY_AUTOPILOT_TELEMETRY=true uvx iam-policy-autopilot@latest generate-policies \
+  /ABS/finbot-filings/scripts/release.py /ABS/finbot-filings/scripts/deliver.py \
+  /ABS/finbot-filings/scripts/delivery_aws.py /ABS/finbot-filings/scripts/release_history.py --account ACCOUNT --region REGION \
+  --service-hints ecs ecr cloudformation s3 iam sts sns sqs --pretty
+```
+
+Drift checks exclude only the intentionally separate ECS service revision/count;
+explicit service checks still verify network, platform, controller, deployment and
+attachment settings, exact baseline task configuration and intended state. Unsupported
+IAM inline and SNS/SQS resource-policy drift is independently compared with the
+resolved declared policies. OIDC metadata is checked independently. CF provider
+functions, roles and networking remain frozen/read-checked. Required EC2 and some
+log/CF metadata APIs cannot be scoped to individual resources and reveal account
+metadata; no raw business object/message/table read permissions are added.
+
+Access Analyzer validation of the six synthetic policies reported no errors or
+security warnings. Four general warnings identify intentionally literal `*` values
+for the HTTP `If-None-Match: *` create-only condition (three archive writers and the
+task boundary). `StringEquals` is intentional; changing it to wildcard matching
+would weaken this check. The bucket independently requires the exact header.
+This is policy validation, not proof of effective permissions or provider execution.
+Automatic mode remains false pending an immutable installer-owned proof.
+
+### Installation and validation
+
+Use the single offline [setup entry point](../infra/github/README.md) to prepare
+access/archive assets, the stopped runtime reconciliation assembly, environment
+payloads and disabled bindings. Refresh production inventory and review the actual
+application/settings diff before the separately authorized rollout. Drain old jobs,
+install without a self-privilege path, preserve activation/count/settings, seed and
+prove access, deliberately retire the legacy baseline variable, then enable flags.
+
+Run the repository's full application tests/compile/distribution checks, independent
+CDK suite, strict synthetic no-lookup synthesis and pinned actionlint. Hosted ARM64
+Docker execution stays in hosted CI; no local Docker or live runtime operation is
+part of routine offline validation. [DEPLOYMENT](DEPLOYMENT.md) owns daily operation
+and exceptional recovery; [DELIVERY_HISTORY](DELIVERY_HISTORY.md) preserves the prior
+manual workflow evidence.
+
+Retry selection preserves the actual validation attempt on GitHub failed-job reruns.
+The CI caller passes its original `needs.validate.outputs.image_artifact`; manual
+retry looks backward only past attempts without a validation job, stopping at the
+most recent executed validation. A failed/skipped newer validation never falls back
+to an older success. Expired/missing artifacts require fresh current-main validation.
+See the [GitHub workflow-job API](https://docs.github.com/en/rest/actions/workflow-jobs)
+for per-attempt job listing.
+
+## Phase 3.5 release controls
+
+The seed creates a versioned `current.json` pointing to its verified receipt.
+Planning reads the pointer and checks the receipt checksum and live signature
+without listing historical releases. Only deployment roles can advance this
+key with the previously observed ETag and `If-Match`. The planner cannot.
+Immutable objects keep conditional creation, encryption and retention.
+An intent binds the candidate version and prior pointer before mutation.
+The verified receipt closes the evidence bundle before the pointer advances.
+A retry accepts existing evidence only when its bytes match.
+
+A completed rollback may change timestamps and revision tokens. The recovery
+comparison still checks stack identity, executor, application, configuration,
+permissions and trigger or service state. Active updates, failed rollbacks and
+incompatible releases block. Keep runtime health checks and access fingerprint
+verification in each job. The automatic permission proof also requires
+`pointer_scope_verified` and `independent_workflow_protection`. The example
+proof contains no affirmative checks.
+
+Before activation, install the independent GitHub App protection rule documented
+in the workspace delivery guide on all three production environments. Pin its
+approved revision outside this repository. Demonstrate that changing a workflow,
+deployment script, infrastructure definition or tool pin fails without independent
+review. Require exactly the configured owner reviewer for infrastructure, main
+only, no admin bypass. Recheck installation permissions periodically and after
+changes. Keep delivery disabled until the external rule and both positive and
+negative permission tests pass. Direct scoped CloudFormation updates preserve
+the executor restriction. Review the private candidate diff for replacement
+risk before approving.

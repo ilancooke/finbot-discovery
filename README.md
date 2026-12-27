@@ -1,5 +1,9 @@
 # finbot SEC ingestion
 
+[Phase 3.5 retry and recovery](docs/DEPLOYMENT.md#release-retry-and-evidence-repair)
+is prepared locally. After activation, push to main for routine changes and
+use GitHub Actions for approvals, retries and compatible rollback.
+
 `finbot-filings` is a focused SEC document-acquisition service. Its installed
 Python namespace is `finbot_ingestion`. It discovers relevant filings, acquires
 original document bytes, stores immutable artifacts in S3, maintains DynamoDB
@@ -19,18 +23,18 @@ See [architecture and contracts](docs/ARCHITECTURE.md),
 short dated verification record; [BACKLOG](docs/BACKLOG.md) tracks remaining
 operational observations and deferred work.
 
-Prepared discovery timing update: new `FilingReady` payloads include optional
+Discovery timing update (verified in the phase-0 deployed baseline): new `FilingReady` payloads include optional
 `discovered_at` from the durable filing's first observation. This is Finbot's
 observation time, not SEC publication time. Release notifications, then earnings,
 then filings. Existing saved payloads and emails are preserved; no replay or resend.
 See [the contract and rollout](docs/FILING_READY.md#discovery-timestamp-addition).
 
-Prepared deferred SEC retries: enumeration/acquisition 404s keep three rapid
+Deferred SEC retries (enabled in the phase-0 deployed baseline): enumeration/acquisition 404s keep three rapid
 attempts, then persist minute/hour retry times within a 24-hour window while
 releasing workers for fresh acquisition. Existing terminal records remain
 operator-controlled. New pending-age alarms warn/escalate at 15/60 minutes.
-Production activation is gated off in CDK until monitoring and the compatible
-runtime are deployed. See [policy, evidence and rollout](docs/SOURCE_RETRIES.md).
+Preserve the current enabled setting, compatible checkpoint readers and monitoring
+across delivery changes; the earlier activation procedure remains historical evidence. See [policy, evidence and rollout](docs/SOURCE_RETRIES.md).
 
 
 ## Co-registrant index and Exhibit 99 handling
@@ -204,6 +208,10 @@ on its normal reload without a release or restart. This is a local operator tool
 excluded from the production image. See [company operations](docs/DEPLOYMENT.md#company-universe).
 
 ## AWS Fargate image pipeline
+
+The [delivery automation guide](docs/CICD_DELIVERY.md) records the phase-3 implementation,
+verified baseline and installation gates. It is complete locally and defaults off;
+no replacement workflow or AWS access has been installed.
 
 Production remains an AWS ECS/Fargate worker. The Dockerfile and `.dockerignore`
 exist for that deployment. Hosted GitHub CI builds the Linux ARM64 image, checks
@@ -501,7 +509,7 @@ Sanitized JSON logs go to stderr; bounded CloudWatch EMF records go to stdout wi
 Service/Environment dimensions; `SecRequests` also has call-type metrics and
 company breakdown logs described below. Local health separates liveness from calendar
 age/scope/provider configuration. CloudWatch collection, DLQ-depth monitoring and
-alarms are defined by CDK and require manual infrastructure deployment. Discovery latency
+alarms are defined by CDK and require the reviewed infrastructure path after installation. Discovery latency
 remains a metric; its alarm is omitted by default through
 `discovery_latency_alarm_enabled=false` in CDK configuration. Enable it explicitly
 when the service has a production latency commitment. Other alarms are unaffected.
@@ -763,19 +771,25 @@ npm run synth -- --no-lookups
 
 Use [DEPLOYMENT.md](docs/DEPLOYMENT.md) for real configuration and deployment;
 never deploy the default dummy inputs. CDK owns retained state and a runtime
-service at desired count zero. After the one-time [GitHub setup](infra/github/README.md),
-commit/push directly to `main` for routine application delivery. One
-[workflow](.github/workflows/ci.yml) validates the application/infrastructure and
-builds/tests an ARM64 image without AWS credentials. Its serialized release job
-publishes that same image and calls [release.py](scripts/release.py) through scoped
-OIDC. Superseded commits skip before handoff; active handoffs finish without
-cancellation. No routine deployment approval or manual stop is required.
-Delivery uses immutable tags/digests and an explicit STOPPED handoff. Stopped
-environments stay stopped until separate readiness approval and manual activation.
-Delivery settles a new task revision at desired count zero before separately
-scaling to one; restoration follows the same sequence.
-Expect a brief interruption and the existing 150-second startup quiet period.
-Infrastructure changes and data recovery remain separate operator procedures.
+service at desired count zero. After the separately reviewed one-time
+[installation](infra/github/README.md), push to main and watch
+[CI](.github/workflows/ci.yml). It validates and builds/tests one ARM64 image;
+[infra.yml](.github/workflows/infra.yml) coordinates its publication, private plan,
+approval when needed, deployment and verification. Image-only changes use the
+restricted application identity after permission proof. Infrastructure, mixed and
+tooling changes require one GitHub approval; the pipeline stops/waits/applies
+state then runtime and restores the captured running or paused state. No-op
+changes avoid restarts. Delivery discovers the baseline from CloudFormation;
+there is no baseline ARN to copy into GitHub.
+
+Use the rollback workflow with a retained compatible release ID. ECR retains the
+image, and private durable evidence survives expiration of the intermediate CI tar.
+Rollback preserves current settings and checkpoint compatibility. Initial activation,
+data recovery and unsupported migrations remain separate explicit operations.
+The original singleton handoff, separate revision/count updates and bounded
+restoration remain in place. Expect downtime and the 150-second startup quiet period.
+Publishing these changes and enabling delivery remain separately authorized rollout
+steps; the new delivery flag defaults off.
 The customized account/region bootstrap template is version-controlled under
 [infra/bootstrap](infra/bootstrap/README.md), with its pinned origin, SSE-S3
 policy, explicit deployment parameters and update procedure. Bootstrap remains a separately
@@ -783,8 +797,8 @@ authorized manual prerequisite to deploying the application stacks.
 Pinned local CloudFormation schema and encryption-policy checks, their standard
 commands and reviewed warnings are documented in
 [infra/validation](infra/validation/README.md).
-GitHub production-environment settings and non-secret deployment variables are saved under
-[infra/github](infra/github/README.md), applied with the standard `gh` CLI.
+GitHub environment payloads and one private setup entry point are documented under
+[infra/github](infra/github/README.md). Production bindings stay in protected settings.
 For Yahoo, set `calendar_provider` to `yahoo` in the tracked CDK JSON configuration.
 It emits the explicit provider, 30-day/daily defaults,
 one outer attempt and a writable `/tmp` cache path; desired count stays zero.

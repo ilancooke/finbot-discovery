@@ -1,0 +1,6 @@
+# Private operational settings and generated release evidence never enter distributions.
+global-exclude *.local.json
+exclude infra/cdk/config.prod.json
+exclude release-manifest.json
+prune build
+prune cdk.out

@@ -1,0 +1,174 @@
+{
+  "schema_version": 1,
+  "status": "proposal_only",
+  "package": "finbot-filings",
+  "service_kind": "ecs",
+  "activation": {
+    "applied": false,
+    "delivery_enabled_by_this_file": false,
+    "requires_separate_rollout_authorization": true,
+    "requires_verified_baseline_archive_seed": true,
+    "requires_effective_iam_boundary_tests": true
+  },
+  "target": {
+    "account_binding": "protected_deployment_setting",
+    "region_binding": "protected_deployment_setting",
+    "stack_names": [
+      "finbot-prod-state",
+      "finbot-prod-runtime"
+    ],
+    "source_main_only": true
+  },
+  "github": {
+    "repository": "ilancooke/finbot-filings",
+    "oidc_subject_prefix": "repo:ilancooke@8453151/finbot-filings@1341430877",
+    "environments": [
+      {
+        "name": "production-plan",
+        "purpose": "trusted_main_plan_and_private_settings",
+        "api_body": {
+          "wait_timer": 0,
+          "reviewers": [],
+          "prevent_self_review": false,
+          "can_admins_bypass": false,
+          "deployment_branch_policy": {
+            "protected_branches": false,
+            "custom_branch_policies": true
+          }
+        }
+      },
+      {
+        "name": "production",
+        "purpose": "automatic_application_release",
+        "api_body": {
+          "wait_timer": 0,
+          "reviewers": [],
+          "prevent_self_review": false,
+          "can_admins_bypass": false,
+          "deployment_branch_policy": {
+            "protected_branches": false,
+            "custom_branch_policies": true
+          }
+        }
+      },
+      {
+        "name": "production-infrastructure",
+        "purpose": "reviewed_infrastructure_release",
+        "api_body": {
+          "wait_timer": 0,
+          "reviewers": [
+            {
+              "type": "User",
+              "id": 8453151
+            }
+          ],
+          "prevent_self_review": false,
+          "can_admins_bypass": false,
+          "deployment_branch_policy": {
+            "protected_branches": false,
+            "custom_branch_policies": true
+          }
+        }
+      }
+    ],
+    "branch_policy_api_body": {
+      "name": "main",
+      "type": "branch"
+    },
+    "production_concurrency_group": "finbot-ingestion-production-delivery",
+    "cancel_active_handoffs": false
+  },
+  "roles": {
+    "plan": {
+      "proposed_role_name": "finbot-filings-delivery-plan",
+      "subject": "repo:ilancooke@8453151/finbot-filings@1341430877:environment:production-plan",
+      "production_operations": "read_only",
+      "artifact_operations": "write_candidate_prefix_only",
+      "may_read_provider_secret": false
+    },
+    "application": {
+      "proposed_role_name": null,
+      "existing_role_output": "finbot-prod-runtime.ReleaseRoleArn",
+      "subject": "repo:ilancooke@8453151/finbot-filings@1341430877:environment:production",
+      "may_assume_generic_bootstrap_roles": false,
+      "may_change_iam": false,
+      "may_change_operational_configuration": false,
+      "may_apply_infrastructure": false,
+      "execution_mode": "existing_singleton_handoff",
+      "explicit_constrained_execution_role_required": false,
+      "omitted_or_privileged_execution_role_must_be_denied": false,
+      "may_execute_preexisting_privileged_changesets": false
+    },
+    "infrastructure": {
+      "proposed_role_name": "finbot-filings-delivery-infrastructure",
+      "subject": "repo:ilancooke@8453151/finbot-filings@1341430877:environment:production-infrastructure",
+      "requires_github_approval": true,
+      "may_manage_own_service_stacks": true,
+      "may_modify_delivery_access_stack": false,
+      "may_modify_shared_bootstrap": false,
+      "may_expand_own_privileges": false
+    }
+  },
+  "automatic_allowlist": [
+    {
+      "resource": "owned_task_definition",
+      "change": "container_image_digest_only",
+      "conditions": [
+        "same_configuration_as_verified_cdk_baseline",
+        "tested_arm64_image",
+        "same_task_and_execution_roles"
+      ]
+    },
+    {
+      "resource": "owned_service",
+      "change": "singleton_handoff_only",
+      "conditions": [
+        "prove_all_observed_tasks_stopped",
+        "preserve_previous_desired_count",
+        "stopped_service_stays_stopped",
+        "verify_exact_revision_digest_and_health"
+      ]
+    }
+  ],
+  "approval_required": [
+    "infrastructure",
+    "iam_or_resource_policies",
+    "runtime_or_architecture",
+    "environment_or_operational_configuration",
+    "recipient_or_cutoff_or_limits",
+    "consumption_or_recovery_state",
+    "initial_activation",
+    "release_tooling_or_authorization_rules",
+    "mixed_application_and_infrastructure",
+    "unrecognized_change"
+  ],
+  "blocked_until_replanned": [
+    "wrong_artifact_or_checksum",
+    "wrong_repository_or_branch",
+    "superseded_normal_release",
+    "changed_deployed_baseline",
+    "unexplained_drift",
+    "incompatible_rollback",
+    "unverified_permissions"
+  ],
+  "private_output": {
+    "raw_production_templates_public": false,
+    "raw_config_or_diffs_public": false,
+    "summary": "allowlisted_fields_only",
+    "provider_credentials_read": false
+  },
+  "rollback": {
+    "workflow_code": "current_main",
+    "artifact": "verified_compatible_retained_release",
+    "preserve_operational_settings": true,
+    "storage_rollback_automatic": false,
+    "live_rollback_exercise_authorized": false
+  },
+  "setup_requirements": {
+    "iam_documents": "prepare_in_owning_package_implementation_phase",
+    "access_stack": "separately_administered",
+    "private_release_archive": "package_owned_versioned_encrypted_private_storage",
+    "runtime_secret_or_recipient_values": "never_in_this_file",
+    "github_environment_bodies": "reviewable_api_payloads_not_applied"
+  }
+}

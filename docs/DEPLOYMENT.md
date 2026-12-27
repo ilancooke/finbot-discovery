@@ -1,12 +1,13 @@
-> Prepared release: complete 6-K acquisition (policy v4). Deploy earnings capacity
-> first, then merge/release filings. Backfill remains a separate explicit action;
-> see [the release and backfill procedure](SIX_K_BACKFILL.md).
+> Current delivery status (2026-12-27): phase 3 is implemented locally; installation
+> is pending. Phase-0 read-only inventory verified main/source parity and enabled
+> source retries. Earlier prepared-feature procedures below are historical rollout
+> context; they do not authorize replay or another activation. See [CICD_DELIVERY](CICD_DELIVERY.md).
 
 # Deployment and recovery runbook
 
-Pending co-registrant/Exhibit 99 release: deploy notifications provenance
-compatibility, then earnings v7 with automatic issuer attribution and source validation, then
-this producer. Preserve current universe, cutoffs, queues and checkpoints.
+The co-registrant/Exhibit 99 source is in the verified phase-0 baseline. Its original
+consumer-first release order was notifications provenance compatibility, earnings v7
+with issuer attribution/source validation, then this producer. Preserve current universe, cutoffs, queues and checkpoints.
 Validate release CI and the deployed revision before previewing a fresh failed-work
 plan. Do not execute an older recovery plan after a release changes source decisions.
 A parser deployment does not reopen terminal filings or delete failed-work reports.
@@ -24,8 +25,10 @@ recoverable in Git.
 
 ## Deployment ownership
 
-CDK manually provisions shared bootstrap, retained state and runtime. GitHub
-builds/tests/delivers application images through scoped OIDC. The service is a
+CDK defines the package-owned state/runtime stacks. The prepared phase-3 pipeline
+applies supported changes through a separate approval gate; shared bootstrap and
+delivery-access installation remain separately administered. GitHub builds/tests/
+delivers application images through scoped OIDC. The service is a
 background worker with outbound SEC/Yahoo access and no inbound API.
 
 | Owner | Responsibility |
@@ -33,14 +36,16 @@ background worker with outbound SEC/Yahoo access and no inbound API.
 | `CDKToolkit` | Shared deployment asset bucket/repository, five roles and bootstrap version |
 | State stack | Raw S3, four tables/indexes, Filings SNS, failed-work SQS, application ECR |
 | Runtime stack | Network, cluster/service, baseline task definition, roles, logs and alarms |
-| GitHub release | Digest-pinned application revisions matching baseline configuration except image |
-| Operator | Reviewed configuration, company inputs, initial readiness and infrastructure maintenance |
+| GitHub release | Tested digest-pinned application revisions and approved ordered state/runtime updates |
+| Operator | Infrastructure approval, installation, company inputs, initial readiness and exceptional migrations |
 
 Task role accesses application data; execution role pulls images/writes logs;
-release role publishes images/updates this service. Release cannot deploy CDK,
-mutate IAM/data or launch standalone tasks. Bootstrap assets are separate from
+application role publishes images/updates this service and cannot deploy infrastructure,
+mutate IAM/data or launch standalone tasks. Infrastructure uses a distinct gated
+caller and constrained CloudFormation executor; neither can edit delivery access. Bootstrap assets are separate from
 application artifact storage/ECR. Baseline and application revisions have different
-owners; do not change the baseline variable to each GitHub-created revision.
+owners. Delivery reads the current CloudFormation baseline output every time; no
+GitHub baseline variable is used.
 
 ## FilingReady rollout
 
@@ -72,7 +77,7 @@ Do not purge the failed-work queue or reset the discovery cutoff. Validate a
 recovered complete filing through readiness, extraction and notification before
 expanding recovery. Enumeration/link failures are outside this repair.
 
-### Original FilingReady rollout
+### Original FilingReady rollout (historical manual procedure)
 
 ADRs 019–020 replace per-document events with `filing.ready` / `1.0` on the new
 `finbot-prod-filing-ready` SNS topic. This release changes application configuration
@@ -575,83 +580,75 @@ fixed live acceptance cutoff remains unchanged.
 
 ## GitHub application delivery and activation
 
-[infra/github](../infra/github/README.md) owns setup files and exact CLI commands.
-`FINBOT_DELIVERY_ENABLED` is repository-scoped; target/activation variables are
-production-environment-scoped. `FINBOT_ACTIVATION_APPROVED` permits active delivery;
-manual `activate=true` additionally requests startup of a stopped service. Routine
-delivery has no environment-review approval. The saved environment configuration
-must be applied once to remove the previous reviewer requirement; committing it
-does not change live GitHub settings. Setting flags does not dispatch, stop or
-cancel work.
+Local phase-3 implementation is complete; installation and live activation have
+not occurred. The existing live pipeline remains in place until the separately
+reviewed migration. See [delivery design and installation](CICD_DELIVERY.md).
+Both repository flags must be enabled for the replacement pipeline. The new flag
+`FILINGS_DELIVERY_V2_ENABLED` defaults off; `FINBOT_DELIVERY_ENABLED` remains the
+emergency delivery pause switch. Neither flag starts, stops or cancels ECS.
 
-For normal application changes, commit/push directly to `main`. Leave delivery
-enabled. `.github/workflows/ci.yml` owns the whole sequence: its credential-free
-validation job runs application/CDK/workflow checks and builds/tests one ARM64
-image. Only a successful main push or manual main dispatch can enter its production
-release job. Pull requests, when used, validate only; no branch/PR workflow is
-required. The tested image is transferred within the same run/attempt, its Docker
-image ID is checked, and that image is tagged/pushed to immutable ECR storage and
-deployed by resolved digest. Deployment never rebuilds it.
+After installation, push a change to main and watch `CI`:
 
-The release job serializes without cancelling active handoffs and obtains OIDC
-only in the production environment. `scripts/release.py --github` owns image
-publication and ECS handoff/restoration; there is no second delivery wrapper or
-workflow. Before publication and again immediately before the first ECS mutation,
-it reads current `main` through GitHub. A superseded commit records `superseded`
-and leaves the service alone. Lookup errors fail before interruption. If main
-advances after handoff starts, the in-progress release finishes or restores; the
-newer successful run follows. GitHub may replace pending release jobs, so each
-queued job checks the actual branch head rather than relying on queue order.
+1. Credential-free application/CDK/workflow checks build and exercise one ARM64 image.
+2. `infra.yml`, the only production coordinator, transfers that exact run/attempt's
+   tar, verifies its checksum and image ID, and resolves its immutable ECR digest.
+3. Protected planning discovers `BaselineTaskDefinitionArn` from the runtime stack,
+   verifies drift and the retained baseline, and synthesizes a private assembly.
+4. Image-only changes use the existing scoped application role once effective
+   access has been proven. Infrastructure, mixed and tooling changes show a safe
+   summary and wait for approval in `production-infrastructure`. Documentation-only
+   changes with no intended runtime difference do not restart the worker.
+5. The pipeline rechecks the exact candidate, main, access and deployed state.
+   It deploys, verifies identity/health/intended count, and archives a success receipt.
 
-Stopped environments stay stopped on ordinary delivery. **`activate=false` does
-not stop an already active service.** Explicitly stop before incompatible staging.
-The repository pause flag is an emergency/maintenance switch, not a daily release
-step. It prevents future eligible release jobs; verify existing jobs have finished
-before any manual maintenance. Failed validation leaves the running service alone.
+One concurrency group covers publishing, planning, approval, application,
+state/runtime updates and rollback. Active handoffs are not cancelled. A newer
+main commit invalidates an ordinary pending approval; there is no silent replan.
+After a handoff starts, finish or recover it even if main advances.
 
-To retry the current main commit without a new push, dispatch `ci.yml` with defaults.
-Retrying only a failed release job reuses its validation job's image artifact
-(retained one day); dispatch a fresh run if that artifact has expired.
-To explicitly activate or roll back to an already validated compatible digest:
+For infrastructure work, the pipeline captures the prior revision/count/image and
+configuration, proves every observed task STOPPED, applies state then runtime with
+an explicit constrained CloudFormation executor, rediscovers the baseline output,
+settles the reviewed revision at zero and separately restores the captured count.
+An intentionally paused service stays paused. Application changes reuse the existing
+`release.py` stop/wait/start and bounded restoration. No image is rebuilt after review.
 
-```bash
-gh workflow run ci.yml --repo ilancooke/finbot-filings --ref main \
-  -f activate=true -f image_digest=sha256:REVIEWED_DIGEST
-```
+Use GitHub Actions **Production delivery → Run workflow** with a successful
+current-main CI run to retry an intermediate release. The latest validation attempt
+must have passed; a failure later in delivery does not invalidate that tested build.
+Image artifacts expire after 14 days. Rebuild current main if an intermediate artifact
+has expired; never substitute another run or an unverified image.
 
-Review commit/digest/input before dispatch; inspect the retained manifest afterward.
-Manual dispatch runs the same validation gate. An existing digest selects the
-previously validated image for deployment; it is pulled/checked as ARM64 rather
-than replaced by the image built for current-main validation. Dispatch from current
-`main` with the compatible prior digest; do not rerun a superseded commit to roll
-back. Leave `activate=false` to preserve an intentionally paused service.
-`release.py` validates baseline/roles/platform/target
-and digest before interruption. Controlled handoff/restoration uses:
+Use **Roll back application → Run workflow** and enter a retained successful
+release ID to roll back. Current tooling selects its retained compatible ECR digest,
+preserves current infrastructure/settings/count and uses the same coordinator.
+Rollback does not depend on the old CI tar. Current configuration and checkpoint
+compatibility must match; old pre-filter, pre-FilingReady or pre-source-retry images
+are excluded. Do not select a raw digest or rerun obsolete workflow code.
 
-1. Register replacement; retain predecessor revision/digest/count.
-2. Scale zero; paginate task listings, repeatedly observe tasks and wait for all
-   actual STOPPED states, including outgoing/stopping tasks.
-3. Install selected revision at zero. Require its single COMPLETED deployment and
-   no non-STOPPED tasks.
-4. Separately request count one only when activation is permitted.
-5. Verify actual revision/digest/task health and rollout; a generic stability
-   waiter alone can accept a rolled-back revision.
+The pipeline never activates a stopped service. Initial activation requires separate
+readiness approval and an explicitly authorized operator operation. Keep
+`activation_approved` in protected bindings at the already reviewed value; setting
+it true permits replacing an active worker, not starting a paused one. The direct
+`release.py` operator interface remains available only for separately reviewed
+activation/emergency recovery. Normal delivery does not use its legacy `--github`
+wrapper or the old copied baseline variable.
 
-Separate revision/count updates prevent the startup scheduling race observed in
-filtering activation. APIs are eventual and these checks are not distributed
-exclusion. Planned releases incur outage; ECS startup adds 150 seconds before SEC.
-Release waits have finite SDK/subprocess bounds, a 1200-second deadline and separate
-restoration deadline; workflow timeout is 55 minutes. Forced runner termination
-can interrupt restoration. Successful restoration does not turn a failed release
-into success.
+Health verification reads metadata and exact task/container digest/HEALTHY status.
+It does not fetch SEC/Yahoo data, inspect business records, replay filings, send
+messages, run the finite cloud diagnostic or prove downstream delivery/financial
+accuracy. Normal enabled ingestion resumes under the existing service authorization.
+The handoff still incurs downtime and the 150-second SEC startup quiet period;
+ECS API observations do not provide formal distributed exclusion. Forced runner
+termination can prevent cleanup, so preserve and inspect the private checkpoints.
 
 ### Filtering compatibility
 
 Keep the fixed cutoff in CDK/task configuration. Pre-filter images cannot validate
 skip checkpoints and are unsuitable active rollback targets. For incompatible
 schema/configuration changes: pause delivery, stop/wait, merge/pass CI, stage while
-stopped, pause again, preserve staged digest in tracked CDK configuration, review/deploy and update the
-baseline variable, then reactivate the reviewed digest. No bulk migration/queue
+stopped, pause again, preserve staged digest in tracked CDK configuration, review/deploy and independently verify the
+current CloudFormation baseline, then explicitly reactivate the reviewed digest. No bulk migration/queue
 purge is needed. Published objects/events and terminal facts remain intact.
 
 The `earnings-acquisition-v2` attachment-routing revision uses normal application
@@ -664,24 +661,44 @@ the cutoff as part of this release. V1 images cannot update v2 pending selection
 checkpoints; use a rollback image supporting v2 checkpoints. See the
 [current rules](ARCHITECTURE.md#filing-admission-and-document-selection).
 
-## Manual infrastructure changes and release recovery
+## Exceptional infrastructure migrations and release recovery
 
-Serialize CDK against delivery. Disable the repository flag and verify no release
-is running; the flag does not cancel one. Scale zero with approved tooling, wait
-for observed tasks to STOPPED, and preserve current digest in tracked CDK inputs
-before diff/deploy. Runtime CDK leaves desired zero. Update saved GitHub variables
-from the new `BaselineTaskDefinitionArn`, then reapply them. This is CDK's baseline,
-not each application revision. Explicitly reactivate after review; never blindly
-reconcile against an old image.
+Routine supported infrastructure updates use the approved pipeline above. New or
+replaced state/network/access resources, changed exports, subscriptions, cutoffs,
+source-retry activation, destructive/schema changes and runtime upgrades remain
+separate reviewed migrations. Unsupported changes are blocked before stopping ECS.
+Do not bypass a blocked plan by changing private settings or selecting an old image.
 
-| Failed/cancelled release outcome | Action |
+Before authorized manual maintenance, pause both delivery paths, drain active jobs
+and obsolete approval-waiting runs, then capture the current revision/count/digest.
+Use the existing quiescence helper to prove every observed task STOPPED. Review the
+current stack outputs and compatible image/configuration; a historical ARN is not a
+fallback. Direct CDK/operator commands in the provisioning and recovery references
+are exceptional procedures, not routine deployment steps. Never reapply a saved
+old complete stack to roll back application code.
+
+| Result | Recovery |
 | --- | --- |
-| `failed_restored` | Independently verify prior revision/digest/health; workflow remains failed |
-| `failed_restore_unverified` / missing checkpoint | Pause, scale zero, prove STOPPED, inspect logs/events; restore a retained compatible digest through the same path |
-| `staged` | Zero count is intentional; delivery did not activate |
-| `superseded` | Main advanced before handoff; no ECS mutation occurred; inspect the newer run |
+| `verified_running` / `verified_paused` | Exact digest and intended count verified; retained receipt written last |
+| `failed_restored` | Previous application restored only after compatibility proof; release remains failed |
+| `failed_paused` | Partial infrastructure/configuration cannot be proven compatible; keep paused and review private checkpoint |
+| `failed_pause_unverified` / `failed_restore_unverified` / missing checkpoint | Pause delivery, prove STOPPED, inspect exact resources and events; restore only after explicit compatibility review |
+| stale/changed baseline or access | Prepare a fresh current-main plan; previous approval cannot authorize it |
+| runtime changed but no completion receipt | Inspect exact state and adopt a new verified baseline through the separately administered seed process |
 
-Do not reset terminal facts/delete raw objects to repair service state.
+Each mutation is preceded by an owner-only local checkpoint and immutable private
+archive checkpoint. Raw exceptions, production assemblies and configuration remain
+private, including failures; public output contains fixed reasons and a diagnostic ID.
+The coordinator does not reverse a successful state change, delete evidence or launch
+an old image after unverified quiescence. A failed CloudFormation operation may have
+rolled back normally; recovery still verifies its resulting resources. Terminal or
+unknown stack states remain paused. API polls and restoration have finite deadlines;
+normal workflow timeouts and forced runner loss remain recovery limitations.
+
+Do not reset checkpoints, delete raw objects, purge queues or resend notifications
+to repair a deployment. Existing targeted recovery runbooks retain their own explicit
+operation scopes. Historical application workflow instructions are preserved in
+[DELIVERY_HISTORY](DELIVERY_HISTORY.md); their old dispatch inputs are retired.
 
 ## One-shot live calendar check
 
@@ -1143,8 +1160,7 @@ ADR 013 authorizes the October 2026 layout transition. Repeating a destructive
 reset requires a new explicit operator scope. Validate the application/CDK tests,
 ARM64 image in hosted CI, its offline AWS runtime checks and template diff first. Pause GitHub
 delivery, verify no release is running, stop/wait for actual STOPPED tasks, then
-stage the compatible image and cutoff with CDK at desired zero. Update the saved
-GitHub baseline ARN. Do not activate an earlier image against the new layout.
+stage the compatible image and cutoff with CDK at desired zero. Read the current CloudFormation baseline output; no GitHub baseline ARN is used. Do not activate an earlier image against the new layout.
 
 The reset helper is intentionally scoped to the recorded production account,
 region, raw bucket, service and tables. Its default command is read-only:
@@ -1178,3 +1194,24 @@ durable selected/stored/published checkpoints, calendar health and queue alarms.
 Deletion is permanent and downloads incur fresh provider/AWS request activity.
 Preserve inventory/results outside Git; log history and older dated deployment
 evidence remain historical, even though their referenced data was reset.
+
+## Release retry and evidence repair
+
+After installation, use **Re-run failed jobs** for a temporary failure. The
+original build and prepared plan keep their own IDs. For a fresh plan, open
+**Actions → infra.yml → Run workflow** on main and supply only `ci_run` from
+the current main push. If the latest actual validation failed or its artifact
+expired, rerun all CI jobs on current main. A changed plan needs fresh review.
+
+When AWS completes a rollback and the prior configuration, permissions and
+health still match the receipt, push the correction normally. If AWS completed
+the intended deployment but the archive write failed, retry the failed job.
+For reviewed repair, use the same workflow with only `recover_release` set to
+the original **plan release ID**. Inspect the preview and private
+`candidates/<id>/changes.diff`, then approve the infrastructure job. It can
+complete evidence for an exact, previously started deployment without updating
+the runtime. Wrong settings, changed permissions, unknown releases or uncertain
+health require investigation. Never use repair to adopt unexplained changes.
+
+Rollback remains a separate action for restoring compatible retained code.
+See [release controls](CICD_DELIVERY.md#phase-35-release-controls).

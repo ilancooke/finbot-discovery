@@ -1,8 +1,8 @@
 """Explicit stop/wait/start application release. Never provisions infrastructure.
 
-GitHub uses --github to publish the already tested image and release it. Direct
-CLI arguments support operator recovery. Imports are inert; execution uses AWS.
-Tests inject clients and clocks. Infrastructure remains a separate manual change.
+The replacement coordinator imports Release. The legacy --github wrapper and
+direct CLI arguments are retained for historical/operator recovery. Imports are inert; execution uses AWS.
+Tests inject clients and clocks. The coordinated infrastructure path reuses this handoff.
 """
 import argparse
 import base64
@@ -61,7 +61,7 @@ def comparable(task):
 class Release:
     def __init__(self, *, ecs, ecr, cluster, service, repository_uri, baseline,
                  manifest_path, timeout=1200, poll_seconds=5, clock=time.monotonic,
-                 sleep=time.sleep):
+                 sleep=time.sleep, checkpoint_sink=None):
         if not re.fullmatch(r"\d{12}\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com/[a-z0-9/_-]+", repository_uri):
             raise ReleaseError("require a private same-region ECR repository URI")
         if any(isinstance(v, bool) or not math.isfinite(v) or v <= 0 for v in (timeout, poll_seconds)):
@@ -73,6 +73,7 @@ class Release:
         self.manifest_path = Path(manifest_path)
         self.timeout, self.poll_seconds, self.clock, self.sleep = timeout, poll_seconds, clock, sleep
         self.deadline = clock() + timeout
+        self.checkpoint_sink = checkpoint_sink
         self.manifest = {"cluster": cluster, "service": service, "outcome": "preflight"}
 
     def record(self, **values):
@@ -80,7 +81,10 @@ class Release:
         # Write checkpoint before each mutation; no task environment or credentials.
         temporary = self.manifest_path.with_suffix(".tmp")
         temporary.write_text(json.dumps(self.manifest, indent=2) + "\n")
+        temporary.chmod(0o600)
         temporary.replace(self.manifest_path)
+        if self.checkpoint_sink is not None:
+            self.checkpoint_sink(deepcopy(self.manifest))
 
     def pause(self):
         if self.clock() >= self.deadline:
@@ -88,7 +92,7 @@ class Release:
         self.sleep(min(self.poll_seconds, self.deadline - self.clock()))
 
     def service_state(self, *, allow_failed=False):
-        response = self.ecs.describe_services(cluster=self.cluster, services=[self.service])
+        response = self.ecs.describe_services(cluster=self.cluster, services=[self.service], include=["TAGS"])
         if response.get("failures") or len(response.get("services", [])) != 1:
             raise ReleaseError("service lookup failed")
         state = response["services"][0]

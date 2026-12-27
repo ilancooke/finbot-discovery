@@ -7,7 +7,7 @@ from aws_cdk import aws_sns_subscriptions as subscriptions
 
 
 class IngestionStack(Stack):
-    def __init__(self, scope, construct_id, *, config, state, **kwargs):
+    def __init__(self, scope, construct_id, *, config, state, delivery_boundaries=False, **kwargs):
         super().__init__(scope, construct_id, termination_protection=True, **kwargs)
         self.node.set_context(f"availability-zones:account={config.account}:region={config.region}",
             [config.region + "a", config.region + "b"])
@@ -23,6 +23,12 @@ class IngestionStack(Stack):
             "ArnLike": {"aws:SourceArn": f"arn:aws:ecs:{self.region}:{self.account}:*"}})
         self.task_role = iam.Role(self, "TaskRole", assumed_by=trust)
         self.execution_role = iam.Role(self, "ExecutionRole", assumed_by=trust)
+        if delivery_boundaries:
+            # Maximum policies belong to the separately administered access stack.
+            # Installation must first reconcile these exact existing role resources.
+            for kind, role in (("task", self.task_role), ("execution", self.execution_role)):
+                role.node.default_child.add_property_override("PermissionsBoundary",
+                    f"arn:aws:iam::{config.account}:policy/finbot-filings-{kind}-boundary")
         def policy(role, ops, resources, **options):
             role.add_to_policy(iam.PolicyStatement(actions=ops, resources=resources, **options))
         for name, table in state.tables.items():
@@ -49,6 +55,8 @@ class IngestionStack(Stack):
             task_role=self.task_role, execution_role=self.execution_role,
             runtime_platform=ecs.RuntimePlatform(cpu_architecture=ecs.CpuArchitecture.ARM64,
                 operating_system_family=ecs.OperatingSystemFamily.LINUX))
+        if delivery_boundaries:
+            self.task.apply_removal_policy(RemovalPolicy.RETAIN)
         self.task.add_volume(name="heartbeat")
         env = {"AWS_REGION": config.region, "SEC_USER_AGENT": config.sec_user_agent,
             "LIVE_INGESTION_START_AT": config.live_ingestion_start_at,

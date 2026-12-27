@@ -1,0 +1,154 @@
+{
+  "account": "123456789012",
+  "region": "us-east-1",
+  "state_stack": "finbot-prod-state",
+  "runtime_stack": "finbot-prod-runtime",
+  "archive_bucket": "finbot-filings-releases-example",
+  "repository_uri": "123456789012.dkr.ecr.us-east-1.amazonaws.com/finbot-prod-ingestion",
+  "cluster": "finbot-prod",
+  "service": "finbot-prod",
+  "application_role_arn": "arn:aws:iam::123456789012:role/finbot-prod-runtime-ReleaseRoleEXAMPLE",
+  "task_role_arn": "arn:aws:iam::123456789012:role/finbot-prod-runtime-TaskRoleEXAMPLE",
+  "execution_role_arn": "arn:aws:iam::123456789012:role/finbot-prod-runtime-ExecutionRoleEXAMPLE",
+  "infrastructure_executor_arn": "arn:aws:iam::123456789012:role/finbot-filings-infrastructure-executor",
+  "task_policy_ids": [
+    "TaskRoleDefaultPolicy07FC53DE",
+    "ExecutionRoleDefaultPolicyA5B92313"
+  ],
+  "seed_release": "0000000000000000000000000000000000000000-0-1",
+  "automatic_application_enabled": false,
+  "permissions_proof": null,
+  "activation_approved": false,
+  "raw_bucket": "finbot-prod-state-artifacts00000000-example",
+  "metadata_role_arns": [
+    "arn:aws:iam::123456789012:role/finbot-prod-runtime-ProviderRoleEXAMPLE"
+  ],
+  "provider_function_arn": "arn:aws:lambda:us-east-1:123456789012:function:finbot-prod-runtime-ProviderEXAMPLE",
+  "topic_arns": [
+    "arn:aws:sns:us-east-1:123456789012:finbot-prod-filing-ready",
+    "arn:aws:sns:us-east-1:123456789012:finbot-prod-artifact-ready",
+    "arn:aws:sns:us-east-1:123456789012:finbot-prod-runtime-AlarmsEXAMPLE"
+  ],
+  "subscription_arns": [
+    "arn:aws:sns:us-east-1:123456789012:finbot-prod-runtime-AlarmsEXAMPLE:00000000-0000-4000-8000-000000000000"
+  ],
+  "task_boundary": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Effect": "Allow",
+        "Action": [
+          "dynamodb:GetItem",
+          "dynamodb:Query"
+        ],
+        "Resource": [
+          "arn:aws:dynamodb:us-east-1:123456789012:table/finbot-prod-companies",
+          "arn:aws:dynamodb:us-east-1:123456789012:table/finbot-prod-companies/index/*",
+          "arn:aws:dynamodb:us-east-1:123456789012:table/finbot-prod-calendar",
+          "arn:aws:dynamodb:us-east-1:123456789012:table/finbot-prod-calendar/index/*",
+          "arn:aws:dynamodb:us-east-1:123456789012:table/finbot-prod-filings",
+          "arn:aws:dynamodb:us-east-1:123456789012:table/finbot-prod-filings/index/*",
+          "arn:aws:dynamodb:us-east-1:123456789012:table/finbot-prod-artifacts",
+          "arn:aws:dynamodb:us-east-1:123456789012:table/finbot-prod-artifacts/index/*"
+        ]
+      },
+      {
+        "Effect": "Allow",
+        "Action": [
+          "dynamodb:PutItem",
+          "dynamodb:UpdateItem"
+        ],
+        "Resource": [
+          "arn:aws:dynamodb:us-east-1:123456789012:table/finbot-prod-calendar",
+          "arn:aws:dynamodb:us-east-1:123456789012:table/finbot-prod-filings",
+          "arn:aws:dynamodb:us-east-1:123456789012:table/finbot-prod-artifacts"
+        ]
+      },
+      {
+        "Effect": "Allow",
+        "Action": [
+          "s3:GetObject"
+        ],
+        "Resource": [
+          "arn:aws:s3:::finbot-prod-state-artifacts00000000-example/*"
+        ]
+      },
+      {
+        "Effect": "Allow",
+        "Action": [
+          "s3:ListBucket"
+        ],
+        "Resource": [
+          "arn:aws:s3:::finbot-prod-state-artifacts00000000-example"
+        ]
+      },
+      {
+        "Effect": "Allow",
+        "Action": [
+          "s3:PutObject"
+        ],
+        "Resource": [
+          "arn:aws:s3:::finbot-prod-state-artifacts00000000-example/*"
+        ],
+        "Condition": {
+          "StringEquals": {
+            "s3:if-none-match": "*"
+          }
+        }
+      },
+      {
+        "Effect": "Allow",
+        "Action": [
+          "sns:Publish"
+        ],
+        "Resource": [
+          "arn:aws:sns:us-east-1:123456789012:finbot-prod-filing-ready"
+        ]
+      },
+      {
+        "Effect": "Allow",
+        "Action": [
+          "sqs:SendMessage"
+        ],
+        "Resource": [
+          "arn:aws:sqs:us-east-1:123456789012:finbot-prod-failed-work"
+        ]
+      }
+    ]
+  },
+  "execution_boundary": {
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Effect": "Allow",
+        "Action": [
+          "ecr:GetAuthorizationToken"
+        ],
+        "Resource": [
+          "*"
+        ]
+      },
+      {
+        "Effect": "Allow",
+        "Action": [
+          "ecr:BatchGetImage",
+          "ecr:GetDownloadUrlForLayer",
+          "ecr:BatchCheckLayerAvailability"
+        ],
+        "Resource": [
+          "arn:aws:ecr:us-east-1:123456789012:repository/finbot-prod-ingestion"
+        ]
+      },
+      {
+        "Effect": "Allow",
+        "Action": [
+          "logs:CreateLogStream",
+          "logs:PutLogEvents"
+        ],
+        "Resource": [
+          "arn:aws:logs:us-east-1:123456789012:log-group:/finbot/finbot-prod:*"
+        ]
+      }
+    ]
+  }
+}

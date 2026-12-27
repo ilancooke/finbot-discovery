@@ -15,3 +15,6 @@ cdk.out/
 infra/cdk/.venv/
 infra/cdk/config.local.json
 release-manifest.json
+
+# Private delivery settings and locally generated review bundles
+*.local.json

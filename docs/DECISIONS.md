@@ -82,6 +82,9 @@ cross-process admission guarantees; do not add coordination speculatively.
 <a id="adr-007"></a>
 ## ADR 007 — Application and CDK in one repository
 
+The manual infrastructure-delivery portion is superseded locally by ADR 029;
+installation remains pending. The original decision follows.
+
 **Accepted.** Keep tightly coupled application and `infra/cdk/` code together.
 GitHub delivers application images; operators deploy infrastructure manually.
 CDK baseline task configuration and application release revisions have different
@@ -546,6 +549,9 @@ if a measured operational need justifies budgeted ticker-specific metric series.
 <a id="adr-025"></a>
 ## ADR 025 — Push main to validate and deploy with automated singleton handoff
 
+Workflow layout, copied baseline variables and raw-digest dispatch are superseded
+locally by ADR 029. The original decision and handoff rationale follow.
+
 **Accepted 2026-10-21; implemented locally, live GitHub configuration pending.**
 The maintainer works directly on `main`. Routine application releases should need
 one push, with no manual deployment toggle, CI wait, environment approval or ECS
@@ -653,3 +659,51 @@ new application; activate separately after verification. Old binaries that ignor
 retry metadata are unsafe rollback targets. Active schedules are honored even if
 new episodes are disabled. The policy, checkpoint and release details live in
 [SOURCE_RETRIES](SOURCE_RETRIES.md).
+
+<a id="adr-029"></a>
+## ADR 029 — One package-owned coordinator for image and infrastructure delivery
+
+**Accepted 2026-12-27; implemented and verified locally, rollout pending.** Keep
+CDK and delivery in this repository. Extend the existing hosted ARM64 image tests
+and singleton handoff rather than add a cross-package infrastructure orchestrator.
+`ci.yml` calls `infra.yml` only after successful main validation and both delivery
+flags. The replacement flag defaults off. Publishing or installing it is separate
+authorization; no live configuration is changed by this implementation.
+
+Use one concurrency group through publishing, private planning, approval, apply and
+rollback. Publish exactly the tested image, prove its config ID/digest, resolve the
+baseline output from CloudFormation and synthesize once with explicit protected
+private settings. Infrastructure-only releases retain the verified active image;
+mixed releases bind the compatible tested image into one reviewed assembly. Actual
+resource changes determine the route; paths only add conservative review hints.
+Docs/no-op changes do not restart. Unknown/unsupported migrations fail before stop.
+
+Keep the existing application's narrowly scoped ECS/ECR identity. Add protected
+planning and infrastructure identities with exact immutable environment subjects;
+use an explicit own-stack CloudFormation executor, never the associated admin or
+bootstrap role. Separate delivery access/archive ownership and installer-controlled
+runtime boundaries prevent self-expansion. Automatic mode stays off until a retained
+seed, environment gates and effective access/provider proof are verified. Metadata
+reads needed for drift include some unscopable EC2/log descriptions; they do not
+grant business-data reads/writes or test-message authority.
+
+Before applying, recheck main, checksums, candidate version, access and complete
+baseline. Quiesce using the existing observed-task STOPPED proof. Update state then
+runtime with normal CloudFormation rollback, keep desired zero, rediscover the
+baseline and separately restore intended count. Preserve exports, physical/logical
+resource identity, cutoffs, subscriptions, retry activation and durable history.
+A failure never automatically reverses storage. Restore an old application only
+when actual resulting infrastructure and configuration are verified compatible;
+otherwise remain paused with private checkpoints and a precise public result.
+
+Keep successful ECR images and immutable versioned encrypted private release
+receipts without expiry. Current-tooling rollback selects a successful compatible
+release, never an old full stack or an expired intermediate artifact. Retain task
+revisions at the protected baseline migration. Initial activation, new networks/data
+schemas, subscriptions, unsupported runtime changes, backfills and exceptional
+recovery remain separately reviewed operations. Health checks do not replay work,
+contact SEC/Yahoo, send notifications or establish downstream financial correctness.
+
+The singleton scheme still incurs downtime and is not formal distributed fencing.
+Forced runner termination can interrupt cleanup. Full details remain private, and
+installer/provider proof is a rollout requirement, not claimed from offline tests.

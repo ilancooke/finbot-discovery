@@ -100,3 +100,19 @@ do not verify live permissions, account quotas, name availability or deployabili
 - [Official Guard 3.2.1 release](https://github.com/aws-cloudformation/cloudformation-guard/releases/tag/3.2.1)
 - [AWS Guard installation](https://docs.aws.amazon.com/cfn-guard/latest/ug/setting-up-linux.html)
 - [AWS Guard rule language](https://docs.aws.amazon.com/cfn-guard/latest/ug/writing-rules.html)
+
+## Phase-3 delivery validation (2026-12-27)
+
+The final synthetic delivery-access and protected state/runtime installation
+assemblies passed cfn-lint 1.57.2 with zero errors and six warnings, with no rule
+suppression. Four W3037 warnings reflect the pinned linter's older action catalogue:
+the current CloudFormation provider lists read-only `s3:GetBucketDefaultStorageClass`,
+which AWS Access Analyzer independently accepted. W3005 is the existing generated
+OIDC provider dependency, and W6001 is the deliberately retained legacy topic
+import/output. These do not authorize changing the provider or retiring that export.
+
+Pinned/checksummed Guard 3.2.1 passed all three templates with zero violations and
+all five rule fixtures. Six narrowed synthetic identity policies passed AWS Access
+Analyzer with no errors/security warnings; four general warnings concern the
+intentional literal-star equality checks for `If-None-Match: *`. Effective IAM,
+provider execution and target-native hosted image checks remain installation gates.

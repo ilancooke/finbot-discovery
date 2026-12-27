@@ -6,8 +6,10 @@ Deploy earnings configuration `eps-openai-luna-v7-v3` first (32 HTML documents,
 preparation format and event contracts remain unchanged; notification compatibility
 does not require a release. Unsupported/oversized snapshots still fail visibly.
 
-Filings CI automatically releases pushes to main. Keep the producer merge until
-the earnings deployment is verified. Historical v3 blocked rows stay blocked;
+The legacy live filings CI releases main pushes; the replacement pipeline is
+implemented locally and disabled pending separate installation. Phase-0 inventory
+verified v4 producer/source parity and earnings configuration. The consumer-first
+ordering above remains historical rollout guidance, not another release authorization. Historical v3 blocked rows stay blocked;
 old admitted/frozen work retains its original membership. V4 broad acquisition
 cannot satisfy the scheduler's expected-earnings match.
 

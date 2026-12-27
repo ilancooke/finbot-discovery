@@ -1,0 +1,176 @@
+name: Production delivery
+on:
+  workflow_call:
+    inputs:
+      ci_artifact:
+        type: string
+        default: ''
+      rollback_release:
+        type: string
+        default: ''
+  workflow_dispatch:
+    inputs:
+      recover_release:
+        description: Repair evidence only for a previously started release ID (leave CI run blank)
+        type: string
+        required: false
+      ci_run:
+        description: Successful current-main CI run to retry
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: finbot-ingestion-production-delivery
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: >-
+      inputs.recover_release == '' && inputs.rollback_release == '' && github.ref == 'refs/heads/main' &&
+      vars.FINBOT_DELIVERY_ENABLED == 'true' && vars.FILINGS_DELIVERY_V2_ENABLED == 'true'
+    environment: production
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
+      run_id: ${{ steps.select.outputs.run_id }}
+      run_attempt: ${{ steps.select.outputs.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install .
+      - name: Select exact validated image
+        id: select
+        env:
+          REQUESTED_CI_RUN: ${{ inputs.ci_run }}
+          VALIDATED_IMAGE_ARTIFACT: ${{ inputs.ci_artifact }}
+          GH_TOKEN: ${{ github.token }}
+        run: .venv/bin/python -m scripts.select_image
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: tested-image-${{ steps.select.outputs.run_id }}-${{ steps.select.outputs.run_attempt }}
+          run-id: ${{ steps.select.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/tested-image
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ secrets.APPLY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+      - name: Publish exact tested image without changing ECS
+        id: publish
+        env:
+          FILINGS_BINDINGS_JSON: ${{ secrets.FILINGS_BINDINGS_JSON }}
+          CI_RUN_ID: ${{ steps.select.outputs.run_id }}
+          CI_RUN_ATTEMPT: ${{ steps.select.outputs.run_attempt }}
+          GH_TOKEN: ${{ github.token }}
+        run: .venv/bin/python -m scripts.deliver publish --artifact "$RUNNER_TEMP/tested-image"
+  prepare:
+    needs: publish
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      vars.FINBOT_DELIVERY_ENABLED == 'true' && vars.FILINGS_DELIVERY_V2_ENABLED == 'true' &&
+      (needs.publish.result == 'success' || inputs.rollback_release != '' || (inputs.recover_release != '' && inputs.ci_run == ''))
+    environment: production-plan
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    outputs:
+      route: ${{ steps.plan.outputs.route }}
+      environment: ${{ steps.plan.outputs.environment }}
+      plan_id: ${{ steps.plan.outputs.plan_id }}
+      candidate: ${{ steps.plan.outputs.candidate }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+      - run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install .
+          python -m venv infra/cdk/.venv
+          infra/cdk/.venv/bin/python -m pip install -r infra/cdk/requirements.txt
+          npm ci --ignore-scripts --no-audit --no-fund
+      - if: inputs.rollback_release == '' && inputs.recover_release == ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: tested-image-${{ needs.publish.outputs.run_id }}-${{ needs.publish.outputs.run_attempt }}
+          run-id: ${{ needs.publish.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/tested-image
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ secrets.PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+      - name: Prepare private assembly and safe approval summary
+        id: plan
+        env:
+          FILINGS_BINDINGS_JSON: ${{ secrets.FILINGS_BINDINGS_JSON }}
+          FILINGS_PRIVATE_CONFIG_JSON: ${{ secrets.FILINGS_PRIVATE_CONFIG_JSON }}
+          PUBLISHED_DIGEST: ${{ needs.publish.outputs.digest }}
+          CI_RUN_ID: ${{ needs.publish.outputs.run_id }}
+          CI_RUN_ATTEMPT: ${{ needs.publish.outputs.run_attempt }}
+          RECOVER_RELEASE: ${{ inputs.recover_release }}
+          ROLLBACK_RELEASE: ${{ inputs.rollback_release }}
+          GH_TOKEN: ${{ github.token }}
+        run: .venv/bin/python -m scripts.deliver prepare --artifact "$RUNNER_TEMP/tested-image"
+  apply:
+    needs: prepare
+    if: >-
+      always() && needs.prepare.result == 'success' &&
+      (needs.prepare.outputs.route == 'application' || needs.prepare.outputs.route == 'infrastructure')
+    environment: ${{ needs.prepare.outputs.environment }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install .
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ secrets.APPLY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+          role-duration-seconds: 3600
+      - name: Apply reviewed plan and verify singleton state
+        env:
+          FILINGS_BINDINGS_JSON: ${{ secrets.FILINGS_BINDINGS_JSON }}
+          PLAN_ID: ${{ needs.prepare.outputs.plan_id }}
+          CANDIDATE_VERSION: ${{ needs.prepare.outputs.candidate }}
+          OPERATION: ${{ inputs.recover_release != '' && 'recover' || 'apply' }}
+          EXPECTED_ROUTE: ${{ needs.prepare.outputs.route }}
+          DELIVERY_ENVIRONMENT: ${{ needs.prepare.outputs.environment }}
+          GH_TOKEN: ${{ github.token }}
+        run: .venv/bin/python -m scripts.deliver "$OPERATION"

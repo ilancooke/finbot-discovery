@@ -1,16 +1,15 @@
 # Open work
 
-## Deferred SEC source retries — release pending
+## Deferred SEC source retries — production observation
 
-ADR 028 is implemented locally in this package: rapid 404 attempts transition to
-durable minute/hour recovery, with bounded background admission, restart-safe
-reservations, preserved failure evidence and pending-age alarms. Validate/release
-through [SOURCE_RETRIES](SOURCE_RETRIES.md); install monitoring and an explicit
-disabled task environment before application delivery, then separately authorize
-activation. Observe recovery durations and fresh-filing capacity before tuning
-defaults. This does not authorize cloud changes or historical terminal redrive.
+Phase-0 inventory verified enabled source retries and deployed source parity with
+main. Preserve the existing compatible checkpoint readers, monitoring and activation
+state during delivery work. Observe recovery durations and fresh-filing capacity
+before tuning defaults. [SOURCE_RETRIES](SOURCE_RETRIES.md) preserves the original
+policy/activation evidence; do not repeat its initial rollout or redrive historical
+terminal records incidentally.
 
-Local implementation pending release: all eleven audited co-registrant index
+The co-registrant fixes are in the verified phase-0 source baseline: all eleven audited index
 failures are covered by compact regression cases; index alias checks preserve
 canonical issuer downloads, and explicitly referenced bare Exhibit 99 routes
 correctly. Earnings now processes combined reports automatically with company
@@ -104,24 +103,22 @@ positive. Recheck vendor fixes and scans on image updates; rebuild/test/release 
 fixed image when available. The historical scan assessment is not a current
 vulnerability verification. See [deployment evidence](DEPLOYMENT.md#last-recorded-verification).
 
-## OPS-004 — Automate application and infrastructure releases
+## OPS-004 — Install automated application and infrastructure delivery
 
-The FilingReady/topic cutover required manual delivery-flag toggles, ECS stops,
-image-digest copying, separate CDK deployments and baseline-ARN updates. The split
-between GitHub application delivery and manual infrastructure deployment makes
-combined releases cumbersome and prone to configuration mistakes.
+Phase 3 is implemented and verified locally under [ADR 029](DECISIONS.md#adr-029).
+One coordinator preserves the tested ARM64 image and singleton handoff, discovers
+the baseline output, prepares a private plan and routes infrastructure/mixed changes
+to one approval. It applies state/runtime in order, restores intended running/paused
+state only when safe and supports compatible retained-release rollback.
 
-Consider extending the existing GitHub Actions/CDK setup into one release workflow:
-build/test an immutable image once, pass its digest into CDK, present the deployment
-diff for production approval, deploy stacks in order, update the baseline, and
-activate/verify the service. Automate the handoffs without routine flag toggles
-or copying digests/ARNs. Target operator flow: push to main, successful CI, approve.
-
-Revisit ADR 007's ownership split and provide a scoped OIDC infrastructure role;
-the current release role cannot deploy CDK. Preserve serialized releases, actual
-STOPPED handoffs, stopped environments unless activation is requested, compatible
-rollback/recovery and release evidence. Use DEPLOYMENT.md's current procedure as
-the starting contract.
+Remaining work is the separately authorized phase-4 installation: fresh inventory,
+drain old jobs, publish disabled, install/reconcile the reviewed access and stopped
+baseline, configure protected environments/settings, seed durable evidence, prove
+effective access/provider boundaries and enable the replacement. Hosted ARM64 checks
+and live permission proof remain required. No workflow was published, resource changed
+or initial activation authorized by local implementation. Use [CICD_DELIVERY](CICD_DELIVERY.md)
+and [DEPLOYMENT](DEPLOYMENT.md); unsupported data/network/access migrations and recovery
+operations retain their explicit review scopes.
 
 ## ARCH-002 — Evaluate queue-based ingestion and native DLQ redrive
 

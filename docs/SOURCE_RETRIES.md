@@ -1,8 +1,10 @@
 # Deferred SEC source retries
 
-Implemented locally; production release and activation remain pending. This
-behavior belongs entirely to finbot-filings. No event-contract or consumer change
-is required. See ADR 028 and the release section below.
+Phase-0 inventory verified deployed source parity and enabled source retries.
+Phase-3 delivery preserves that state and requires compatible checkpoint readers.
+The original December 26 preparation/rollout evidence below remains historical;
+do not repeat initial activation or reopen terminal work as part of CI/CD changes.
+This behavior belongs entirely to finbot-filings; event contracts are unchanged.
 
 ## Policy and scheduling
 
@@ -100,8 +102,9 @@ inspection. `INGESTION_MAX_STAGE_FAILURES` remains the rapid-404 threshold and
 the existing total failure threshold for other error policies.
 
 CDK explicitly supplies `INGESTION_SOURCE_RETRY_ENABLED` from
-`source_retry_enabled`, default **false** in both public example and production
-configuration. Monitoring can therefore be provisioned before activation.
+`source_retry_enabled`, default **false** in the dataclass/public example. The
+reviewed production configuration is **true**, as verified in phase 0. The original
+rollout provisioned monitoring before activation; preserve current state.
 The new positive alarm thresholds are `source_retry_warning_seconds=900` and
 `source_retry_critical_seconds=3600`; warning must be below critical. Both use the
 existing alarm destination and `monitoring_enabled` action control.
@@ -123,7 +126,11 @@ nonbreaching. These gauges are pending-index observations, not an atomic global
 inventory; repeated passes handle delayed index entries. Existing runtime-health,
 SEC-error and terminal/failed-work alarms remain applicable.
 
-## Release and rollback
+## Original release and rollback procedure (historical)
+
+Current ordinary delivery and retained-release rollback follow
+[CICD_DELIVERY](CICD_DELIVERY.md) and [DEPLOYMENT](DEPLOYMENT.md). Older binaries
+that ignore source-retry maps remain blocked. The original feature rollout follows.
 
 1. Review local application/CDK changes and run the documented native checks,
    independent infrastructure tests and credential-free strict synthesis.

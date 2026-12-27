@@ -1,0 +1,135 @@
+{
+  "observed": "2026-12-27",
+  "source": "CloudFormation DescribeType read handler metadata; unsupported types require independent checks",
+  "resources": {
+    "AWS::CDK::Metadata": {
+      "error_type": "TypeNotFoundException"
+    },
+    "AWS::CloudWatch::Alarm": [
+      "cloudwatch:DescribeAlarms",
+      "cloudwatch:ListTagsForResource"
+    ],
+    "AWS::DynamoDB::Table": [
+      "dynamodb:DescribeTable",
+      "dynamodb:DescribeContinuousBackups",
+      "dynamodb:DescribeContributorInsights",
+      "dynamodb:DescribeKinesisStreamingDestination",
+      "dynamodb:ListTagsOfResource",
+      "dynamodb:GetResourcePolicy",
+      "dynamodb:DescribeTimeToLive"
+    ],
+    "AWS::EC2::InternetGateway": [
+      "ec2:DescribeInternetGateways"
+    ],
+    "AWS::EC2::Route": [
+      "ec2:DescribeRouteTables"
+    ],
+    "AWS::EC2::RouteTable": [
+      "ec2:DescribeRouteTables"
+    ],
+    "AWS::EC2::SecurityGroup": [
+      "ec2:DescribeSecurityGroups"
+    ],
+    "AWS::EC2::Subnet": [
+      "ec2:DescribeSubnets",
+      "ec2:DescribeNetworkAcls"
+    ],
+    "AWS::EC2::SubnetRouteTableAssociation": [
+      "ec2:DescribeRouteTables"
+    ],
+    "AWS::EC2::VPC": [
+      "ec2:DescribeNetworkAcls",
+      "ec2:DescribeSecurityGroups",
+      "ec2:DescribeVpcAttribute",
+      "ec2:DescribeVpcEncryptionControls",
+      "ec2:DescribeVpcs"
+    ],
+    "AWS::EC2::VPCGatewayAttachment": [
+      "ec2:DescribeInternetGateways",
+      "ec2:DescribeVpnGateways"
+    ],
+    "AWS::ECR::Repository": [
+      "ecr:DescribeRepositories",
+      "ecr:GetLifecyclePolicy",
+      "ecr:GetRepositoryPolicy",
+      "ecr:ListTagsForResource"
+    ],
+    "AWS::ECS::Cluster": [
+      "ecs:DescribeClusters",
+      "kms:DescribeKey"
+    ],
+    "AWS::ECS::Service": [
+      "ecs:DescribeServices"
+    ],
+    "AWS::ECS::TaskDefinition": [
+      "ecs:DescribeTaskDefinition"
+    ],
+    "AWS::IAM::Policy": [],
+    "AWS::IAM::Role": [
+      "iam:GetRole",
+      "iam:ListAttachedRolePolicies",
+      "iam:ListRolePolicies",
+      "iam:GetRolePolicy"
+    ],
+    "AWS::Lambda::Function": [
+      "lambda:GetFunction",
+      "kms:Decrypt",
+      "lambda:GetFunctionCodeSigningConfig",
+      "lambda:GetFunctionRecursionConfig",
+      "lambda:GetRuntimeManagementConfig",
+      "lambda:GetFunctionScalingConfig"
+    ],
+    "AWS::Logs::LogGroup": [
+      "logs:DescribeLogGroups",
+      "logs:ListTagsForResource",
+      "logs:GetDataProtectionPolicy",
+      "logs:DescribeIndexPolicies",
+      "logs:DescribeResourcePolicies"
+    ],
+    "AWS::S3::Bucket": [
+      "s3:GetAccelerateConfiguration",
+      "s3:GetLifecycleConfiguration",
+      "s3:GetBucketPublicAccessBlock",
+      "s3:GetAnalyticsConfiguration",
+      "s3:GetBucketCORS",
+      "s3:GetEncryptionConfiguration",
+      "s3:GetInventoryConfiguration",
+      "s3:GetBucketLogging",
+      "s3:GetMetricsConfiguration",
+      "s3:GetBucketNotification",
+      "s3:GetBucketVersioning",
+      "s3:GetReplicationConfiguration",
+      "s3:GetBucketWebsite",
+      "s3:GetBucketObjectLockConfiguration",
+      "s3:GetBucketTagging",
+      "s3:ListTagsForResource",
+      "s3:GetBucketAbac",
+      "s3:GetBucketOwnershipControls",
+      "s3:GetIntelligentTieringConfiguration",
+      "s3:GetBucketMetadataTableConfiguration",
+      "s3:GetBucketDefaultStorageClass",
+      "s3:ListBucket"
+    ],
+    "AWS::S3::BucketPolicy": [
+      "s3:GetBucketPolicy"
+    ],
+    "AWS::SNS::Subscription": [
+      "sns:GetSubscriptionAttributes"
+    ],
+    "AWS::SNS::Topic": [
+      "sns:GetTopicAttributes",
+      "sns:ListTagsForResource",
+      "sns:ListSubscriptionsByTopic",
+      "sns:GetDataProtectionPolicy"
+    ],
+    "AWS::SNS::TopicPolicy": [],
+    "AWS::SQS::Queue": [
+      "sqs:GetQueueAttributes",
+      "sqs:ListQueueTags"
+    ],
+    "AWS::SQS::QueuePolicy": [],
+    "Custom::AWSCDKOpenIdConnectProvider": {
+      "error_type": "ClientError"
+    }
+  }
+}
