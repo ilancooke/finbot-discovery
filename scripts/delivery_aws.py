@@ -112,7 +112,17 @@ def service_contract(actual, template, physical, exports, settings):
         expected = deployment[source]
         if isinstance(expected, dict):
             expected = {k[0].lower()+k[1:]: v for k,v in expected.items()}
-        require(observed.get(target) == expected, 'unexpected_service_deployment')
+        actual_value = observed.get(target)
+        if source == 'DeploymentCircuitBreaker':
+            # ECS now returns these documented defaults even when CF omits them.
+            # Normalize only those defaults; changed/unknown controls still block.
+            expected = deepcopy(expected)
+            actual_value = deepcopy(actual_value or {})
+            defaults = {'resetOnHealthyTask':True, 'thresholdConfiguration':{'type':'BOUNDED_PERCENT','value':50}}
+            for key, default in defaults.items():
+                expected.setdefault(key, default)
+                actual_value.setdefault(key, default)
+        require(actual_value == expected, 'unexpected_service_deployment')
     require(not observed.get('lifecycleHooks') and not observed.get('alarms', {}).get('enable') and observed.get('strategy','ROLLING') == 'ROLLING'
             and observed.get('bakeTimeInMinutes',0) == 0, 'unexpected_service_alarm_rollback')
     require(actual.get('schedulingStrategy','REPLICA') == 'REPLICA' and actual.get('propagateTags','NONE') == 'NONE', 'unexpected_service_strategy')

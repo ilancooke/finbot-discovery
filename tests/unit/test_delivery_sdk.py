@@ -143,6 +143,15 @@ def test_service_contract_catches_non_task_drift():
         'deploymentConfiguration':{'minimumHealthyPercent':0,'maximumPercent':100,'deploymentCircuitBreaker':{'enable':True,'rollback':False}},
         'networkConfiguration':{'awsvpcConfiguration':{'assignPublicIp':'ENABLED','subnets':['subnet-1'],'securityGroups':['sg-1']}}}
     assert service_contract(actual,template,{}, {},settings)['desiredCount']==1
+    expanded=deepcopy(actual)
+    expanded['deploymentConfiguration']['deploymentCircuitBreaker'].update(resetOnHealthyTask=True,
+        thresholdConfiguration={'type':'BOUNDED_PERCENT','value':50})
+    assert service_contract(expanded,template,{}, {},settings)['deploymentConfiguration']==expanded['deploymentConfiguration']
+    for key,value in [('resetOnHealthyTask',False),('thresholdConfiguration',{'type':'COUNT','value':50}),
+                      ('thresholdConfiguration',{'type':'BOUNDED_PERCENT','value':60}),('unknownControl',True)]:
+        bad=deepcopy(expanded);bad['deploymentConfiguration']['deploymentCircuitBreaker'][key]=value
+        with pytest.raises(Blocked,match='unexpected_service_deployment'):
+            service_contract(bad,template,{}, {},settings)
     bad=deepcopy(actual);bad['networkConfiguration']['awsvpcConfiguration']['securityGroups']=['foreign']
     with pytest.raises(Blocked,match='network'):service_contract(bad,template,{}, {},settings)
     bad=deepcopy(actual);bad['tags']=[{'key':'unexpected','value':'value'}]

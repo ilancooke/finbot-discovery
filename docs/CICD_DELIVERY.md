@@ -117,6 +117,12 @@ access fingerprint, protected bindings, target digest and private assembly check
 object version. Apply rechecks these and main immediately before handoff. Changed
 or stale inputs block; approval does not permit silent re-synthesis/replanning.
 
+The service guard accepts ECS's documented circuit-breaker response defaults
+(`resetOnHealthyTask=true`, bounded-percent threshold 50) when omitted from the
+template. It still rejects changed or unknown controls and pins the complete
+observed deployment configuration in the release snapshot. This does not update
+the live service settings.
+
 Application-only changes use the existing restricted ECS/ECR identity after genuine
 access proof. Infrastructure/tooling/mixed changes use `production-infrastructure`
 and an explicit own-stack CloudFormation executor; omitting it or supplying another
