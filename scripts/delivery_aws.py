@@ -253,6 +253,9 @@ class AWS(History):
                 physical[logical+'.Arn'] = f"arn:aws:iam::{self.settings['account']}:role/{physical[logical]}"
             elif r['Type'] == 'AWS::ECS::Cluster':
                 physical[logical+'.Arn'] = f"arn:aws:ecs:{self.settings['region']}:{self.settings['account']}:cluster/{self.settings['cluster']}"
+            elif r['Type'] == 'AWS::Logs::LogGroup':
+                # CloudFormation's Arn attribute includes the trailing :*.
+                physical[logical+'.Arn'] = f"arn:aws:logs:{self.settings['region']}:{self.settings['account']}:log-group:{physical[logical]}:*"
         stable_service = service_contract(actual, runtime['template'], physical, exports, self.settings)
         state_physical = deepcopy(state['physical'])
         for logical, resource in state['template']['Resources'].items():

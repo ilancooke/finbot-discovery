@@ -170,3 +170,33 @@ def test_checkpoint_state_is_owned_by_runner_instance_even_under_module_executio
     assert writes[0][0].startswith('diagnostics/checkpoints/')
     assert writes[0][1]==aws.last_checkpoint
     assert (tmp_path/'checkpoint.json').stat().st_mode & 0o777==0o600
+
+
+def test_snapshot_resolves_log_arn_before_comparing_execution_policy(aws, monkeypatch):
+    from scripts import delivery_aws
+    log_arn='arn:aws:logs:us-east-1:123456789012:log-group:/finbot/finbot-prod:*'
+    role=aws.settings['execution_role_arn'].rsplit('/',1)[1]
+    document={'Version':'2012-10-17','Statement':[{'Effect':'Allow','Action':'logs:PutLogEvents',
+        'Resource':{'Fn::GetAtt':['Logs','Arn']}}]}
+    runtime={'template':{'Resources':{'Logs':{'Type':'AWS::Logs::LogGroup'},
+        'ExecutionRole':{'Type':'AWS::IAM::Role'},'Policy':{'Type':'AWS::IAM::Policy','Properties':{
+            'Roles':[{'Ref':'ExecutionRole'}],'PolicyName':'execution','PolicyDocument':document}}}},
+        'physical':{'Logs':'/finbot/finbot-prod','ExecutionRole':role},'outputs':{'BaselineTaskDefinitionArn':'baseline'}}
+    state={'template':{'Resources':{}},'physical':{},'outputs':{}}
+    task={'taskRoleArn':aws.settings['task_role_arn'],'executionRoleArn':aws.settings['execution_role_arn'],
+          'containerDefinitions':[{'name':'ingestion','image':aws.settings['repository_uri']+'@'+DIGEST}]}
+    actual={'taskDefinition':'baseline','desiredCount':1,'deployments':[{'rolloutState':'COMPLETED'}]}
+    runner=SimpleNamespace(baseline=None,service_state=lambda:actual,task_definition=lambda _:deepcopy(task),
+        validate_task=lambda _:None,await_revision=lambda *args:None)
+    monkeypatch.setattr(aws,'stack',lambda name:deepcopy(runtime if name.endswith('runtime') else state))
+    monkeypatch.setattr(aws,'baseline',lambda:'baseline')
+    monkeypatch.setattr(aws,'image',lambda _:None)
+    monkeypatch.setattr(delivery_aws,'service_contract',lambda *args:actual)
+    observed=deepcopy(document);observed['Statement'][0]['Resource']=log_arn
+    monkeypatch.setattr(aws,'iam',SimpleNamespace(
+        get_open_id_connect_provider=lambda **kwargs:dict(Url='token.actions.githubusercontent.com',ClientIDList=['sts.amazonaws.com'],ThumbprintList=[]),
+        get_role_policy=lambda **kwargs:dict(PolicyDocument=observed)))
+    assert aws.snapshot(runner)['runtime_policies']['Policy']==observed
+    observed['Statement'][0]['Resource']=log_arn+'/*'
+    with pytest.raises(Blocked,match='runtime_policy_drift'):
+        aws.snapshot(runner)
