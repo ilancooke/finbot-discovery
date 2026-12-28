@@ -1,8 +1,10 @@
 # finbot SEC ingestion
 
-[Phase 3.5 retry and recovery](docs/DEPLOYMENT.md#release-retry-and-evidence-repair)
-is prepared locally. After activation, push to main for routine changes and
-use GitHub Actions for approvals, retries and compatible rollback.
+Automated delivery is installed and enabled. Push to main for routine application
+changes and watch GitHub Actions; supported infrastructure or operational changes
+receive a private plan and approval gate. Use the
+[deployment runbook](docs/DEPLOYMENT.md#release-retry-and-evidence-repair) for retries
+and compatible retained-release rollback.
 
 `finbot-filings` is a focused SEC document-acquisition service. Its installed
 Python namespace is `finbot_ingestion`. It discovers relevant filings, acquires
@@ -209,9 +211,11 @@ excluded from the production image. See [company operations](docs/DEPLOYMENT.md#
 
 ## AWS Fargate image pipeline
 
-The [delivery automation guide](docs/CICD_DELIVERY.md) records the phase-3 implementation,
-verified baseline and installation gates. It is complete locally and defaults off;
-no replacement workflow or AWS access has been installed.
+The [delivery automation guide](docs/CICD_DELIVERY.md) records the installed
+coordinator, verified access boundaries and retained release evidence. Successful
+main CI transfers its exact tested image for automatic application delivery.
+Infrastructure changes require owner approval; changes to delivery tooling also
+require independent review of the exact revision.
 
 Production remains an AWS ECS/Fargate worker. The Dockerfile and `.dockerignore`
 exist for that deployment. Hosted GitHub CI builds the Linux ARM64 image, checks

@@ -646,11 +646,11 @@ production latency commitments justify explicit activation. Other alarms remain
 independent. See ADR 021. Atomic local heartbeat health is separate from calendar scope/age and
 provider readiness; no inbound health API is exposed.
 
-CDK owns retained state and a stopped-by-default ARM64 runtime. The locally
-implemented delivery pipeline uses one coordinator for tested images, private
-production planning, infrastructure approval, deployment and rollback. Installation
-has not occurred. After the separately reviewed rollout, successful main CI transfers
-its exact tested image; protected planning compares actual templates/state and
+CDK owns retained state and a stopped-by-default ARM64 runtime. The installed
+delivery pipeline uses one coordinator for tested images, private production
+planning, infrastructure approval, deployment and rollback. Automatic application
+delivery is enabled following actual restricted-role qualification. Successful
+main CI transfers its exact tested image; protected planning compares actual templates/state and
 resolves the current baseline output from CloudFormation. The routine application
 identity retains its scoped ECS/ECR handoff authority. A separate reviewed identity
 uses an explicit constrained CloudFormation executor for supported state/runtime

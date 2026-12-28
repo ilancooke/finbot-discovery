@@ -1,7 +1,9 @@
-> Current delivery status (2026-12-27): phase 3 is implemented locally; installation
-> is pending. Phase-0 read-only inventory verified main/source parity and enabled
-> source retries. Earlier prepared-feature procedures below are historical rollout
-> context; they do not authorize replay or another activation. See [CICD_DELIVERY](CICD_DELIVERY.md).
+> Current delivery status (2026-12-27): Phase 4 installation, migration and actual
+> restricted-role qualification passed; automatic application delivery is enabled.
+> Push main and watch Actions. Supported infrastructure changes require owner
+> approval; delivery tooling requires independent revision review. Original settings
+> and enabled source retries are preserved. Earlier prepared-feature procedures
+> below are historical rollout context. See [CICD_DELIVERY](CICD_DELIVERY.md).
 
 # Deployment and recovery runbook
 
@@ -25,7 +27,7 @@ recoverable in Git.
 
 ## Deployment ownership
 
-CDK defines the package-owned state/runtime stacks. The prepared phase-3 pipeline
+CDK defines the package-owned state/runtime stacks. The installed delivery pipeline
 applies supported changes through a separate approval gate; shared bootstrap and
 delivery-access installation remain separately administered. GitHub builds/tests/
 delivers application images through scoped OIDC. The service is a

@@ -1,4 +1,4 @@
-"""SEC ingestion contracts and offline discovery foundations.
+"""SEC filing discovery, document acquisition and durable event publication.
 
-Transport, persistence, scheduling, and the service runtime are later phases.
+Includes the AWS worker runtime and offline development contracts.
 """

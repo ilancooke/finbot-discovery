@@ -1,16 +1,28 @@
 # Delivery automation
 
-Observation date: 2026-12-26 America/Phoenix (2026-12-27 UTC).
-Phase 0 recorded the proposed boundaries below. Phase 3 is now implemented and
-verified locally; see the implementation section below. No replacement pipeline
-was published or cloud configuration changed. Existing live authorization rules
-remain in force.
+Current status (2026-12-27): Phase 4 installation, constrained infrastructure
+migration and actual restricted application-role qualification are complete.
+Automatic application delivery is enabled. Routine application changes require a
+main push and watching Actions; supported infrastructure changes require the owner
+approval shown by the coordinator. Deployment tooling changes also require the
+independent protection administrator to review the exact revision.
 
-Current CI delivers main pushes when the existing delivery flag is enabled.
-Publishing even these documentation/specification changes is therefore a release
-operation to coordinate separately. Phase 0 did not commit or push this work.
+The original production image was verified and retained as the compatible seed.
+Migration [52201402122](https://github.com/ilancooke/finbot-filings/actions/runs/52201402122)
+and same-image qualification
+[52202908652](https://github.com/ilancooke/finbot-filings/actions/runs/52202908652)
+passed with original settings, resource identities and intended count preserved.
+Both stacks now use the constrained executor without bootstrap-version parameters.
+The qualification exercised actual permission denials and conditional pointer
+writes. Installer-owned immutable authorization is bound by exact version, hash
+and access fingerprint in all three protected environments. Infrastructure retains
+owner review; routine application delivery has no manual reviewer.
 
-## Verified baseline
+The phase-0 observations and local implementation records below are historical.
+They describe the original rollout prerequisites; installation is now complete.
+Private configuration, templates and detailed evidence remain outside Git.
+
+## Phase-0 verified baseline (historical)
 
 Runtime: ECS/Fargate ARM64.
 
@@ -23,7 +35,7 @@ Exact artifact locations, object versions, checksums, task/alias identities,
 configuration fingerprints and inspection receipts are kept in the private
 workspace phase-0 inventory outside Git. No source ZIP or secret/configuration
 contents were exported. No production rollback or message test was performed.
-Revalidate and archive the seed before the first automated release.
+The seed was revalidated and archived during Phase 4 before the first coordinator release.
 
 ## Release boundary
 
@@ -76,12 +88,12 @@ Preserve the existing service, subscriptions and operational state throughout.
 
 ## Phase 3 implementation (2026-12-27)
 
-The package-owned replacement is implemented locally. The phase-0 observations and
-setup specification above remain dated evidence. No workflow was published, live
-flag changed, access installed, image pushed, service stopped or AWS stack updated.
-The legacy live pipeline remains active until separately migrated. The replacement
-requires the existing emergency flag and new `FILINGS_DELIVERY_V2_ENABLED=true`;
-the new flag is missing/false by default.
+The package-owned replacement was implemented and checked locally before its
+separately authorized Phase 4 installation. The phase-0 observations and setup
+specification above remain dated evidence. Installation and qualification are now
+complete. The replacement requires both `FINBOT_DELIVERY_ENABLED=true` and
+`FILINGS_DELIVERY_V2_ENABLED=true`; both are enabled. Closing these flags prevents
+new coordinator work but does not stop ingestion or cancel an active handoff.
 
 ### Release path
 
@@ -233,7 +245,8 @@ for the HTTP `If-None-Match: *` create-only condition (three archive writers and
 task boundary). `StringEquals` is intentional; changing it to wildcard matching
 would weaken this check. The bucket independently requires the exact header.
 This is policy validation, not proof of effective permissions or provider execution.
-Automatic mode remains false pending an immutable installer-owned proof.
+Phase 4 separately proved effective permissions through the actual restricted role;
+automatic mode now requires the installed immutable authorization proof.
 
 ### Installation and validation
 

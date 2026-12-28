@@ -103,22 +103,19 @@ positive. Recheck vendor fixes and scans on image updates; rebuild/test/release 
 fixed image when available. The historical scan assessment is not a current
 vulnerability verification. See [deployment evidence](DEPLOYMENT.md#last-recorded-verification).
 
-## OPS-004 — Install automated application and infrastructure delivery
+## OPS-004 — Install automated application and infrastructure delivery — Complete
 
-Phase 3 is implemented and verified locally under [ADR 029](DECISIONS.md#adr-029).
-One coordinator preserves the tested ARM64 image and singleton handoff, discovers
-the baseline output, prepares a private plan and routes infrastructure/mixed changes
-to one approval. It applies state/runtime in order, restores intended running/paused
-state only when safe and supports compatible retained-release rollback.
+Phase 4 installed and qualified [ADR 029](DECISIONS.md#adr-029). One coordinator
+preserves the tested ARM64 image and singleton handoff, discovers the baseline
+output, prepares a private plan and routes supported infrastructure/mixed changes
+to owner approval. Actual restricted-role handoff and permission denials passed;
+immutable authorization enables the routine application path without manual review.
+Original settings, count, resources and durable history were preserved.
 
-Remaining work is the separately authorized phase-4 installation: fresh inventory,
-drain old jobs, publish disabled, install/reconcile the reviewed access and stopped
-baseline, configure protected environments/settings, seed durable evidence, prove
-effective access/provider boundaries and enable the replacement. Hosted ARM64 checks
-and live permission proof remain required. No workflow was published, resource changed
-or initial activation authorized by local implementation. Use [CICD_DELIVERY](CICD_DELIVERY.md)
-and [DEPLOYMENT](DEPLOYMENT.md); unsupported data/network/access migrations and recovery
-operations retain their explicit review scopes.
+Use [CICD_DELIVERY](CICD_DELIVERY.md) and [DEPLOYMENT](DEPLOYMENT.md) for operation.
+Unsupported data/network/access migrations and recovery operations retain their
+explicit review scopes. The installation did not perform a business replay,
+notification test or live rollback exercise.
 
 ## ARCH-002 — Evaluate queue-based ingestion and native DLQ redrive
 

@@ -663,12 +663,13 @@ new episodes are disabled. The policy, checkpoint and release details live in
 <a id="adr-029"></a>
 ## ADR 029 — One package-owned coordinator for image and infrastructure delivery
 
-**Accepted 2026-12-27; implemented and verified locally, rollout pending.** Keep
+**Accepted 2026-12-27; installed, qualified and automatic delivery enabled.** Keep
 CDK and delivery in this repository. Extend the existing hosted ARM64 image tests
 and singleton handoff rather than add a cross-package infrastructure orchestrator.
 `ci.yml` calls `infra.yml` only after successful main validation and both delivery
-flags. The replacement flag defaults off. Publishing or installing it is separate
-authorization; no live configuration is changed by this implementation.
+flags. Both flags are enabled after the separately authorized Phase 4 migration
+and actual restricted-role qualification. Installation evidence and immutable
+authorization are recorded in [CICD_DELIVERY](CICD_DELIVERY.md).
 
 Use one concurrency group through publishing, private planning, approval, apply and
 rollback. Publish exactly the tested image, prove its config ID/digest, resolve the
