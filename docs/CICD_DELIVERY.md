@@ -1,5 +1,15 @@
 # Delivery automation
 
+**Deploy Guard retirement — 2026-12-28:** all three service cutovers are complete.
+The GitHub App, two dedicated AWS stacks, webhook table and pinned host ZIP version
+are removed; App-only source was retired from workspace tooling. The dedicated
+secret has 30-day recovery until 2027-01-27 17:13:51.395 UTC; restoring it cannot
+restore the App. Audit logs retain 30-day event retention, owner `ilancooke`, group
+review 2027-01-27; group deletion requires separate authorization. Service resources,
+shared release storage/tooling, historical authorization/qualification objects and
+release receipts remain. Current proof validation still needs those old evidence
+objects. Routine delivery and recovery use the installed owner-reviewed-main policy.
+
 **Simplification Step 6 policy installed (2026-12-28).** Schema-2 `owner-reviewed-main-v1`
 authorization and actual-target routing are installed. Both delivery flags are enabled;
 filings' three Deploy Guard rules are removed. See the
@@ -58,6 +68,14 @@ No-op changes avoid deployment. Unknown/unsupported differences block; stale pla
 wrong checksums/identities, unexplained drift and incompatible rollback targets
 block mutation until investigated and replanned. Filename filters alone cannot
 authorize deployment.
+
+For a documentation-only merge, hosted CI still validates and builds an image.
+The planner checks source/build paths against the successful release's commit;
+when those inputs are unchanged, it retains the verified production image. It
+then compares the actual state/runtime targets. An unchanged target selects
+`noop` and skips apply, preserving the running task, image and release pointer.
+The unused CI image does not cause a deployment. Mixed documentation/source or
+infrastructure changes follow the normal target classification and approval rules.
 
 Use an exact tested artifact, preserve deployed operational state and history,
 and verify the actual deployed identity and health. Rollback uses current workflow
@@ -314,6 +332,6 @@ The original Phase 4 activation installed App rules and an externally pinned too
 revision. Step 6 removed only filings' three App rules and installed coherent new
 proof/bindings with delivery closed, preserving main-only/no-bypass controls and
 exact infrastructure owner review. Do not reinstall or repin the App using
-historical setup/activation scripts. Retain the host for later cleanup review.
+historical setup/activation scripts. Step 8 subsequently retired the App and host.
 Direct scoped CloudFormation updates preserve the executor restriction. Review
 the private candidate diff for supported infrastructure changes before approving.
