@@ -55,4 +55,3 @@ def authorization(config):
         aws.settings["permissions_proof"] = store("proof", proof)
     publish()
     return aws, proof, policy, q, objects, publish
-

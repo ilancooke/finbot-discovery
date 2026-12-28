@@ -1,4 +1,4 @@
-"""Explicit application wiring; imports never resolve credentials or contact AWS."""
+"""Wire the SEC acquisition worker; imports never resolve credentials or contact AWS."""
 
 import argparse
 import asyncio
