@@ -9,9 +9,9 @@ Historical setup commands are preserved in [DELIVERY_HISTORY](../../docs/DELIVER
 
 ## Policy simplification status
 
-Step 5 is prepared locally; production retains the original App-backed policy.
-Use [the Step 6 transition](../../docs/CICD_POLICY_TRANSITION.md) for the existing
-installation. Do not rerun initial installation, seed, qualifier or historical
+Step 6 policy installation is complete: owner-reviewed-main authorization is installed and the three
+App rules are removed. See [the cutover record](../../docs/CICD_POLICY_TRANSITION.md).
+The one-time transition plan is now stale; use normal release/recovery procedures. Do not rerun initial installation, seed, qualifier or historical
 activation scripts to remove the App. The steps below describe fresh setup and
 historical installation prerequisites; the new synthetic proof uses schema 2 with
 all checks false and automatic mode disabled. Initial qualification still requires

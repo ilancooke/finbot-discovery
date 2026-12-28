@@ -1,9 +1,10 @@
 # Owner-reviewed-main policy transition
 
-Status: **Step 5 prepared locally, not installed**, 2026-12-28. Step 6 requires a
-separate request. Production still uses Deploy Guard and its original proof.
-**Do not publish the prepared code with delivery enabled.** Keep the App/host and
-retained resources until all cutovers pass and cleanup is separately authorized.
+Status: **Step 6 policy installed; automatic application acceptance passed**, 2026-12-28. Owner-reviewed-main delivery is installed
+and both filings flags are enabled. Filings no longer uses Deploy Guard rules.
+Keep the App/host and retained resources until cleanup is separately reviewed and
+authorized in Steps 7–8. The installation plan is stale after acceptance; do not
+rerun it or restore old bindings/pointers. Use normal release/recovery procedures.
 
 The intended flow is owner review → merge main → watch CI. Merged pipeline code is
 trusted. This is not independent protection against malicious merged code or an
@@ -12,7 +13,7 @@ introduced. Supported infrastructure/configuration changes keep owner review;
 unknown/unsupported targets still block. Application-only changes use the existing
 restricted ECS/ECR role; **do not retire or deny that reused application role**.
 
-## Prepared contract
+## Installed contract
 
 `scripts/authorization.py` validates schema 2, `owner-reviewed-main-v1`, exact
 key/version/SHA256 evidence references, original actual qualification/access and
@@ -40,7 +41,9 @@ infrastructure uses stopped state/runtime updates and baseline rediscovery befor
 restoring intended count. A paused service stays paused. Keep source retries,
 cutoff, contacts, destinations, settings, subscriptions and checkpoint compatibility.
 
-## Step 6 — authorized live sequence
+## Step 6 — completed cutover sequence
+
+The following is the completed procedure, not a command to repeat installation.
 
 1. Read the workspace plan/latest handoff, this guide, [delivery design](CICD_DELIVERY.md)
    and [deployment/recovery](DEPLOYMENT.md). Revalidate local/remote main, existing
@@ -111,3 +114,31 @@ and old exact environment controls, obtain the App's exact-revision tooling appr
 and revalidate original proof/binding identities and access. Reuse old evidence only
 if still applicable. Check a coherent code/gates/proof combination and current healthy
 runtime before reopening. Preserve receipts and business state throughout.
+
+
+## Verified installation and application acceptance — 2026-12-28
+
+Implementation `1e9a2daf6f5e35c641fb74d3acb231989d0f3ae6` passed
+[hosted CI 52321901920](https://github.com/ilancooke/finbot-filings/actions/runs/52321901920)
+with both delivery flags closed and delivery skipped. Only the three filings App
+rules were removed. Main-only/no-bypass controls, exact infrastructure owner and
+immutable OIDC were preserved. Fresh policy/proof and identical three-environment
+bindings were installed and independently verified before reopening both flags.
+No IAM grants, runtime settings, count, baseline receipt or pointer changed during
+installation. Original qualification/provider evidence remains pinned and intact.
+
+Harmless source-description commit `244d1627830ba2d62bedf47ec340bd4062835d6e` passed
+[ordinary main-push run 52323555698](https://github.com/ilancooke/finbot-filings/actions/runs/52323555698):
+validate, publish, prepare and apply all succeeded without App/manual application
+approval. The immutable candidate selected `application / tested_image_only`.
+Receipt `244d1627830ba2d62bedf47ec340bd4062835d6e-52323555698-1` verifies task revision 45,
+exact tested image digest `sha256:6ba164d545a376a387bc1238e9df7f540bf253cbedcc49c0611dd8c9c9e55722`,
+one healthy running task and no pending task. Original templates, resources,
+permissions, runtime configuration and intended count were independently preserved.
+
+This documentation-only update exercises the no-op route. The workspace
+`CICD_SIMPLIFICATION_STEP6.md` records its final observed run, unchanged runtime/
+receipt/pointer and drained-job checks. Private evidence is under workspace
+`data/operations/cicd/simplification/step6/`; do not publish private plans or bindings.
+No replay, test message, paid/provider diagnostic, live rollback or App/AWS deletion
+was used for acceptance. The shared App installation/host is retained for Steps 7–8.

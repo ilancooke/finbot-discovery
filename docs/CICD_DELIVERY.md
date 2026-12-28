@@ -1,20 +1,19 @@
 # Delivery automation
 
-**Simplification Step 5 (2026-12-28): prepared locally, not installed.** Production
-still uses the original App-backed policy below. The local coordinator now expects
-schema-2 `owner-reviewed-main-v1` authorization and routes by actual target only.
-Do not publish it while either delivery flag is enabled. Follow the separately
-authorized [Step 6 cutover/recovery guide](CICD_POLICY_TRANSITION.md). The owner trusts
+**Simplification Step 6 policy installed (2026-12-28).** Schema-2 `owner-reviewed-main-v1`
+authorization and actual-target routing are installed. Both delivery flags are enabled;
+filings' three Deploy Guard rules are removed. See the
+[cutover evidence and recovery guide](CICD_POLICY_TRANSITION.md). The owner trusts
 code merged to main, including pipeline code; this provides no independent review
 of malicious merged tooling. Permissions, immutable evidence, infrastructure owner
 review and singleton recovery remain. No new service or IAM grant is introduced.
 
-Current status (2026-12-27): Phase 4 installation, constrained infrastructure
+Current status (2026-12-28): Phase 4 installation, constrained infrastructure
 migration and actual restricted application-role qualification are complete.
 Automatic application delivery is enabled. Routine application changes require a
 main push and watching Actions; supported infrastructure changes require the owner
-approval shown by the coordinator. Deployment tooling changes also require the
-independent protection administrator to review the exact revision.
+approval shown by the coordinator. Pipeline code accepted into main is trusted;
+a tooling filename does not require another approval.
 
 The original production image was verified and retained as the compatible seed.
 Migration [52201402122](https://github.com/ilancooke/finbot-filings/actions/runs/52201402122)
@@ -116,7 +115,7 @@ image through the actual application identity, checks effective permission denia
 and conditional journal writes, and verifies the singleton count and settings were
 preserved. Its successful evidence does not itself enable automation; the installer
 must verify actual GitHub/provider gates before writing authorization. The historical
-App gate applies to the installed old policy; the prepared policy records its removal.
+App gate belonged to the original policy; the current policy records its removal.
 It does not perform a rollback or business replay and refuses post-activation use.
 
 `ci.yml` keeps the credential-free application/CDK/workflow checks and hosted native
@@ -132,7 +131,7 @@ infrastructure-only validation is allowed; only the selected verified digest dep
 
 Protected planning checks exact GitHub main/environment gates, account, installed
 access, drift and a known durable baseline. It resolves the changing baseline from
-CloudFormation outputs directly. In the prepared policy, source paths only select
+CloudFormation outputs directly. Source paths only select
 whether the tested new image or retained current image is needed. Actual target
 resource/configuration changes decide the route; a tooling filename never adds an
 approval. Unchanged targets are no-ops. For
@@ -303,7 +302,7 @@ A completed rollback may change timestamps and revision tokens. The recovery
 comparison still checks stack identity, executor, application, configuration,
 permissions and trigger or service state. Active updates, failed rollbacks and
 incompatible releases block. Keep runtime health checks and access fingerprint
-verification in each job. The prepared schema-2 proof keeps `pointer_scope_verified`
+verification in each job. The installed schema-2 proof keeps `pointer_scope_verified`
 and every applicable real permission/health check, with pinned original qualification
 and new policy evidence. It rejects the old proof and an affirmative independent-
 protection claim. Filings' original qualification leaves provider/GitHub checks false;
@@ -312,10 +311,9 @@ The transition helper revalidates those plus fresh gates, preserving original by
 The synthetic example contains no affirmative checks and cannot enable automation.
 
 The original Phase 4 activation installed App rules and an externally pinned tooling
-revision. Those requirements remain live until Step 6 succeeds; do not reinstall
-or repin the App using historical setup/activation scripts. The prepared transition
-removes only filings' three App rules, preserves main-only/no-bypass controls and
-exact infrastructure owner review, then installs coherent new proof/bindings while
-both delivery flags are closed. Retain the App host for later cleanup review.
+revision. Step 6 removed only filings' three App rules and installed coherent new
+proof/bindings with delivery closed, preserving main-only/no-bypass controls and
+exact infrastructure owner review. Do not reinstall or repin the App using
+historical setup/activation scripts. Retain the host for later cleanup review.
 Direct scoped CloudFormation updates preserve the executor restriction. Review
 the private candidate diff for supported infrastructure changes before approving.

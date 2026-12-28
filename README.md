@@ -214,11 +214,11 @@ excluded from the production image. See [company operations](docs/DEPLOYMENT.md#
 The [delivery automation guide](docs/CICD_DELIVERY.md) records the installed
 coordinator, verified access boundaries and retained release evidence. Successful
 main CI transfers its exact tested image for automatic application delivery.
-Infrastructure changes require owner approval. Production still uses Deploy Guard's
-exact-revision review for tooling changes. The locally prepared
-[policy transition](docs/CICD_POLICY_TRANSITION.md) removes that extra review in a
-separate live cutover; it is not installed yet. After cutover, actual target changes
-will determine review, and tooling-only changes with no runtime effect will be no-ops.
+Supported infrastructure and operational changes require owner approval.
+The [owner-reviewed-main policy](docs/CICD_POLICY_TRANSITION.md) is installed.
+Review and merge main, then watch Actions. Actual target changes determine review;
+tooling-only and documentation-only changes with no runtime effect are no-ops.
+Deploy Guard no longer gates this package.
 
 Production remains an AWS ECS/Fargate worker. The Dockerfile and `.dockerignore`
 exist for that deployment. Hosted GitHub CI builds the Linux ARM64 image, checks
@@ -785,8 +785,8 @@ reviewed running or paused count; production remains enabled. One-time
 [CI](.github/workflows/ci.yml). It validates and builds/tests one ARM64 image;
 [infra.yml](.github/workflows/infra.yml) coordinates its publication, private plan,
 approval when needed, deployment and verification. Image-only changes use the
-restricted application identity after permission proof. Infrastructure, mixed and
-tooling changes require one GitHub approval; the pipeline stops/waits/applies
+restricted application identity after permission proof. Supported infrastructure, operational and mixed
+changes require one GitHub approval; the pipeline stops/waits/applies
 state then runtime and restores the captured running or paused state. No-op
 changes avoid restarts. Delivery discovers the baseline from CloudFormation;
 there is no baseline ARN to copy into GitHub.
@@ -799,8 +799,8 @@ The original singleton handoff, separate revision/count updates and bounded
 restoration remain in place. Expect downtime and the 150-second startup quiet period.
 Both delivery flags and automatic application mode are enabled after actual
 qualification. Fresh installation payloads default off; do not reapply them to the
-running installation for an ordinary release. Deployment tooling changes also
-require independent approval of the exact revision.
+running installation for an ordinary release. Pipeline code is trusted when the
+owner merges main; tooling filenames do not add a separate approval.
 The customized account/region bootstrap template is version-controlled under
 [infra/bootstrap](infra/bootstrap/README.md), with its pinned origin, SSE-S3
 policy, explicit deployment parameters and update procedure. Bootstrap remains a separately

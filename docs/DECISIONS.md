@@ -677,9 +677,9 @@ rollback. Publish exactly the tested image, prove its config ID/digest, resolve 
 baseline output from CloudFormation and synthesize once with explicit protected
 private settings. Infrastructure-only releases retain the verified active image;
 mixed releases bind the compatible tested image into one reviewed assembly. Actual
-resource changes determine the route. The installed old policy adds conservative
-path-based review hints; Step 5 prepares their removal for the separately authorized
-[policy cutover](CICD_POLICY_TRANSITION.md). The owner merging main becomes the
+resource changes determine the route. The completed Step 6
+[policy cutover](CICD_POLICY_TRANSITION.md) removed path-based review hints and the
+three App rules. The owner merging main is the
 workflow trust boundary; scoped execution and actual-target validation remain.
 Docs/no-op changes do not restart. Unknown/unsupported migrations fail before stop.
 

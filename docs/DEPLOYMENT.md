@@ -1,9 +1,9 @@
 > Current delivery status (2026-12-27): Phase 4 installation, migration and actual
 > restricted-role qualification passed; automatic application delivery is enabled.
 > Push main and watch Actions. Supported infrastructure changes require owner
-> approval; delivery tooling currently requires independent revision review. Step 5
-> simplification is prepared locally, not installed; see [the Step 6 guide](CICD_POLICY_TRANSITION.md).
-> Do not publish the prepared code with delivery enabled. Original settings
+> approval. Owner-reviewed-main delivery is installed; tooling filenames do not add
+> another approval. See [the Step 6 evidence/recovery guide](CICD_POLICY_TRANSITION.md).
+> Original settings
 > and enabled source retries are preserved. Earlier prepared-feature procedures
 > below are historical rollout context. See [CICD_DELIVERY](CICD_DELIVERY.md).
 
@@ -599,7 +599,7 @@ Push a change to main and watch `CI`:
 3. Protected planning discovers `BaselineTaskDefinitionArn` from the runtime stack,
    verifies drift and the retained baseline, and synthesizes a private assembly.
 4. Image-only changes use the existing scoped application role once effective
-   access has been proven. After the prepared policy cutover, supported infrastructure,
+   access has been proven. Supported infrastructure,
    operational or mixed changes show a safe summary and wait for approval in
    `production-infrastructure`. Tooling filenames alone do not require approval;
    actual unknown/unsupported targets block before interruption. Documentation-only
