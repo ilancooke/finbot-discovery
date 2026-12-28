@@ -1,7 +1,9 @@
 > Current delivery status (2026-12-27): Phase 4 installation, migration and actual
 > restricted-role qualification passed; automatic application delivery is enabled.
 > Push main and watch Actions. Supported infrastructure changes require owner
-> approval; delivery tooling requires independent revision review. Original settings
+> approval; delivery tooling currently requires independent revision review. Step 5
+> simplification is prepared locally, not installed; see [the Step 6 guide](CICD_POLICY_TRANSITION.md).
+> Do not publish the prepared code with delivery enabled. Original settings
 > and enabled source retries are preserved. Earlier prepared-feature procedures
 > below are historical rollout context. See [CICD_DELIVERY](CICD_DELIVERY.md).
 
@@ -582,14 +584,14 @@ fixed live acceptance cutoff remains unchanged.
 
 ## GitHub application delivery and activation
 
-Local phase-3 implementation is complete; installation and live activation have
-not occurred. The existing live pipeline remains in place until the separately
-reviewed migration. See [delivery design and installation](CICD_DELIVERY.md).
-Both repository flags must be enabled for the replacement pipeline. The new flag
-`FILINGS_DELIVERY_V2_ENABLED` defaults off; `FINBOT_DELIVERY_ENABLED` remains the
-emergency delivery pause switch. Neither flag starts, stops or cancels ECS.
+Phase 4 installation, constrained-executor migration, actual restricted-role
+qualification and normal main-push acceptance are complete. Automatic application
+delivery is enabled. See [delivery evidence and setup](CICD_DELIVERY.md). Both
+`FINBOT_DELIVERY_ENABLED` and `FILINGS_DELIVERY_V2_ENABLED` are enabled; either can
+prevent new coordinator work when false. Neither flag stops ingestion or cancels
+an active handoff. Fresh setup payloads default off and are not routine inputs.
 
-After installation, push a change to main and watch `CI`:
+Push a change to main and watch `CI`:
 
 1. Credential-free application/CDK/workflow checks build and exercise one ARM64 image.
 2. `infra.yml`, the only production coordinator, transfers that exact run/attempt's
@@ -597,8 +599,10 @@ After installation, push a change to main and watch `CI`:
 3. Protected planning discovers `BaselineTaskDefinitionArn` from the runtime stack,
    verifies drift and the retained baseline, and synthesizes a private assembly.
 4. Image-only changes use the existing scoped application role once effective
-   access has been proven. Infrastructure, mixed and tooling changes show a safe
-   summary and wait for approval in `production-infrastructure`. Documentation-only
+   access has been proven. After the prepared policy cutover, supported infrastructure,
+   operational or mixed changes show a safe summary and wait for approval in
+   `production-infrastructure`. Tooling filenames alone do not require approval;
+   actual unknown/unsupported targets block before interruption. Documentation-only
    changes with no intended runtime difference do not restart the worker.
 5. The pipeline rechecks the exact candidate, main, access and deployed state.
    It deploys, verifies identity/health/intended count, and archives a success receipt.
@@ -831,15 +835,14 @@ surface issues. Acceptance-to-discovery latency remains a metric; its alarm is
 opt-in through `discovery_latency_alarm_enabled=true`. Non-liveness sparse missing
 data is nonbreaching. Planned stops can breach liveness; evaluation continues stopped.
 
-The prepared template adds `SourceRetryWarning` and `SourceRetryCritical` to the
-previous ten alarms, at 900/3600 seconds of unresolved source-wait age. Deployment
-and activation are pending. `source_retry_enabled=false` explicitly disables new
-episodes in the task definition while monitoring is reconciled. Follow the
-[staged release and rollback procedure](SOURCE_RETRIES.md#release-and-rollback)
-before application delivery: old task definitions lacking the flag would inherit
-the new native true default. Preserve the effective release baseline and normal
-singleton handoff. Turning the flag off on the compatible revision still honors
-existing schedules; an older revision is unsafe with deferred retry checkpoints.
+The installed template includes `SourceRetryWarning` and `SourceRetryCritical`
+at 900/3600 seconds of unresolved source-wait age. Source retries were enabled in
+the verified Phase-0 baseline and remain enabled after Phase 4. Fresh CDK settings
+default false. Preserve the effective production flag, alarms and compatible
+checkpoint readers during delivery. Turning the flag off through a reviewed setting
+change still honors existing schedules; an older revision is unsafe with deferred
+retry checkpoints. The [original staged rollout](SOURCE_RETRIES.md#original-release-and-rollback-procedure-historical)
+is historical and must not be repeated for routine application delivery.
 
 TerminalFailures emits on new transitions, not continuous zeros. Sparse evaluation
 may retain ALARM longer than nominal window; OK does not mean failures repaired or
@@ -1199,10 +1202,10 @@ evidence remain historical, even though their referenced data was reset.
 
 ## Release retry and evidence repair
 
-After installation, use **Re-run failed jobs** for a temporary failure. The
-original build and prepared plan keep their own IDs. For a fresh plan, open
-**Actions → infra.yml → Run workflow** on main and supply only `ci_run` from
-the current main push. If the latest actual validation failed or its artifact
+Use **Re-run failed jobs** for a temporary failure. The original build and
+prepared plan keep their own IDs. For a fresh plan, open
+**Actions → Production delivery → Run workflow** (`infra.yml`) on main.
+Supply only `ci_run` from the current main push. If the latest actual validation failed or its artifact
 expired, rerun all CI jobs on current main. A changed plan needs fresh review.
 
 When AWS completes a rollback and the prior configuration, permissions and

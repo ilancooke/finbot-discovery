@@ -190,15 +190,15 @@ def validate_infrastructure(before, after, *, task_policy_ids=()):
             require(old_env.keys() == new_env.keys() and all(old_env[k] == new_env[k] for k in old_env.keys()-allowed_environment), 'unknown_environment_migration')
 
 
-def classify(before, after, *, tooling_changed=False, access_verified=False, digest_changed=False, task_policy_ids=()):
+def classify(before, after, *, access_verified=False, digest_changed=False, task_policy_ids=()):
     validate_infrastructure(before, after, task_policy_ids=task_policy_ids)
-    if not tooling_changed and before['state'] == after['state'] and code_neutral(before['runtime']) == code_neutral(after['runtime']):
+    if before['state'] == after['state'] and code_neutral(before['runtime']) == code_neutral(after['runtime']):
         if not digest_changed:
             return 'noop', 'no_runtime_change'
         if access_verified:
             return 'application', 'tested_image_only'
         return 'infrastructure', 'automatic_access_not_proven'
-    return 'infrastructure', 'reviewed_configuration_or_tooling'
+    return 'infrastructure', 'reviewed_configuration'
 
 
 def safe_summary(bundle):

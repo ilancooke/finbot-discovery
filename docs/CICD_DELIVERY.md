@@ -1,5 +1,14 @@
 # Delivery automation
 
+**Simplification Step 5 (2026-12-28): prepared locally, not installed.** Production
+still uses the original App-backed policy below. The local coordinator now expects
+schema-2 `owner-reviewed-main-v1` authorization and routes by actual target only.
+Do not publish it while either delivery flag is enabled. Follow the separately
+authorized [Step 6 cutover/recovery guide](CICD_POLICY_TRANSITION.md). The owner trusts
+code merged to main, including pipeline code; this provides no independent review
+of malicious merged tooling. Permissions, immutable evidence, infrastructure owner
+review and singleton recovery remain. No new service or IAM grant is introduced.
+
 Current status (2026-12-27): Phase 4 installation, constrained infrastructure
 migration and actual restricted application-role qualification are complete.
 Automatic application delivery is enabled. Routine application changes require a
@@ -12,6 +21,10 @@ Migration [52201402122](https://github.com/ilancooke/finbot-filings/actions/runs
 and same-image qualification
 [52202908652](https://github.com/ilancooke/finbot-filings/actions/runs/52202908652)
 passed with original settings, resource identities and intended count preserved.
+Normal main-push acceptance
+[52204288809](https://github.com/ilancooke/finbot-filings/actions/runs/52204288809)
+then passed CI, publication, planning and application apply without manual approval.
+Its route was `application / tested_image_only`; no CloudFormation update occurred.
 Both stacks now use the constrained executor without bootstrap-version parameters.
 The qualification exercised actual permission denials and conditional pointer
 writes. Installer-owned immutable authorization is bound by exact version, hash
@@ -42,7 +55,7 @@ The seed was revalidated and archived during Phase 4 before the first coordinato
 Only a tested ingestion image change with the same task configuration and the existing singleton handoff. Preserve the intended count; an already paused service remains paused.
 
 One mixed code/infrastructure push takes one ordered, approval-gated release path.
-No-op changes avoid deployment. Unknown differences require review; stale plans,
+No-op changes avoid deployment. Unknown/unsupported differences block; stale plans,
 wrong checksums/identities, unexplained drift and incompatible rollback targets
 block mutation until investigated and replanned. Filename filters alone cannot
 authorize deployment.
@@ -102,7 +115,8 @@ installation check. While automatic mode is disabled, it redeploys the same veri
 image through the actual application identity, checks effective permission denials
 and conditional journal writes, and verifies the singleton count and settings were
 preserved. Its successful evidence does not itself enable automation; the installer
-must independently verify GitHub/App/provider gates before writing authorization.
+must verify actual GitHub/provider gates before writing authorization. The historical
+App gate applies to the installed old policy; the prepared policy records its removal.
 It does not perform a rollback or business replay and refuses post-activation use.
 
 `ci.yml` keeps the credential-free application/CDK/workflow checks and hosted native
@@ -118,8 +132,10 @@ infrastructure-only validation is allowed; only the selected verified digest dep
 
 Protected planning checks exact GitHub main/environment gates, account, installed
 access, drift and a known durable baseline. It resolves the changing baseline from
-CloudFormation outputs directly. Source paths conservatively add a tooling-review
-hint; actual target resource/configuration changes decide the route. For
+CloudFormation outputs directly. In the prepared policy, source paths only select
+whether the tested new image or retained current image is needed. Actual target
+resource/configuration changes decide the route; a tooling filename never adds an
+approval. Unchanged targets are no-ops. For
 infrastructure-only/no-code changes it keeps the verified current image. Mixed
 changes select the exact tested compatible image and one reviewed assembly.
 
@@ -152,7 +168,7 @@ The private reviewed assembly contains the preserved value. Failed planning also
 retains its complete target in the private diagnostic for operator investigation.
 
 Application-only changes use the existing restricted ECS/ECR identity after genuine
-access proof. Infrastructure/tooling/mixed changes use `production-infrastructure`
+access proof. Supported infrastructure/configuration or mixed changes use `production-infrastructure`
 and an explicit own-stack CloudFormation executor; omitting it or supplying another
 executor is denied. Image-only delivery does not call CloudFormation or introduce
 hotswap drift. The intentionally independent application revision/count is verified
@@ -287,17 +303,19 @@ A completed rollback may change timestamps and revision tokens. The recovery
 comparison still checks stack identity, executor, application, configuration,
 permissions and trigger or service state. Active updates, failed rollbacks and
 incompatible releases block. Keep runtime health checks and access fingerprint
-verification in each job. The automatic permission proof also requires
-`pointer_scope_verified` and `independent_workflow_protection`. The example
-proof contains no affirmative checks.
+verification in each job. The prepared schema-2 proof keeps `pointer_scope_verified`
+and every applicable real permission/health check, with pinned original qualification
+and new policy evidence. It rejects the old proof and an affirmative independent-
+protection claim. Filings' original qualification leaves provider/GitHub checks false;
+its separate administrator evidence retains the provider catalogue/migration proof.
+The transition helper revalidates those plus fresh gates, preserving original bytes.
+The synthetic example contains no affirmative checks and cannot enable automation.
 
-Before activation, install the independent GitHub App protection rule documented
-in the workspace delivery guide on all three production environments. Pin its
-approved revision outside this repository. Demonstrate that changing a workflow,
-deployment script, infrastructure definition or tool pin fails without independent
-review. Require exactly the configured owner reviewer for infrastructure, main
-only, no admin bypass. Recheck installation permissions periodically and after
-changes. Keep delivery disabled until the external rule and both positive and
-negative permission tests pass. Direct scoped CloudFormation updates preserve
-the executor restriction. Review the private candidate diff for replacement
-risk before approving.
+The original Phase 4 activation installed App rules and an externally pinned tooling
+revision. Those requirements remain live until Step 6 succeeds; do not reinstall
+or repin the App using historical setup/activation scripts. The prepared transition
+removes only filings' three App rules, preserves main-only/no-bypass controls and
+exact infrastructure owner review, then installs coherent new proof/bindings while
+both delivery flags are closed. Retain the App host for later cleanup review.
+Direct scoped CloudFormation updates preserve the executor restriction. Review
+the private candidate diff for supported infrastructure changes before approving.

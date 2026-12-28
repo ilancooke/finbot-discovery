@@ -145,10 +145,13 @@ def archive(target):
 
 
 def candidate(aws, *, route='application', target=None):
-    target = target or templates(NEW)
+    if target is None:
+        target = templates(NEW)
+        if route == "infrastructure":
+            target["runtime"]["Resources"]["Alarm"]["Properties"]["Threshold"] = 20
     assembly = archive(target)
     route_,reason=classify(aws.before['templates'],target,digest_changed=True,access_verified=True,
-        tooling_changed=route=='infrastructure',task_policy_ids=['TaskPolicy'])
+        task_policy_ids=['TaskPolicy'])
     assert route_ == route
     value = dict(parent="original",schema_version=1,release=IDENTIFIER,tooling_commit=COMMIT,rollback_release=None,manifest=image_manifest(),digest=NEW,
         baseline=deepcopy(aws.before),target=target,route=route,reason=reason,bindings_sha256=sha256(canonical(aws.settings)),
@@ -162,7 +165,7 @@ def candidate(aws, *, route='application', target=None):
 def trusted(monkeypatch):
     monkeypatch.setattr(deliver,'verify_github',lambda commit:None)
     monkeypatch.setattr(deliver,'verify_target',lambda *args:None)
-    monkeypatch.setattr(deliver,'source_changes',lambda *args:(True,False))
+    monkeypatch.setattr(deliver,'source_changes',lambda *args:True)
     monkeypatch.setenv('CI_RUN_ID','123');monkeypatch.setenv('CI_RUN_ATTEMPT','1')
     monkeypatch.setenv('DELIVERY_ENVIRONMENT','production')
     deliver.PRIVATE_CONTEXT.clear()
@@ -187,7 +190,7 @@ def test_noop_image_auto_and_initial_permission_review():
     assert classify(old,deepcopy(old),access_verified=True)==('noop','no_runtime_change')
     assert classify(old,templates(NEW),digest_changed=True,access_verified=True)[0]=='application'
     assert classify(old,templates(NEW),digest_changed=True,access_verified=False)[0]=='infrastructure'
-    assert classify(old,old,tooling_changed=True,access_verified=True)[0]=='infrastructure'
+    assert classify(old,old,access_verified=True)[0]=='noop'
 
 
 def test_cdk_telemetry_runtime_does_not_change_release_classification():
@@ -225,7 +228,7 @@ def test_operational_and_mixed_changes_require_review():
 ])
 def test_unsafe_migrations_are_blocked(mutate):
     new=templates();mutate(new)
-    with pytest.raises(Blocked):classify(templates(),new,tooling_changed=True,access_verified=True,task_policy_ids=['TaskPolicy'])
+    with pytest.raises(Blocked):classify(templates(),new,access_verified=True,task_policy_ids=['TaskPolicy'])
 
 
 def test_unknown_metadata_and_delivery_policy_not_ignored():
@@ -314,7 +317,7 @@ def test_failed_handoff_never_creates_success_receipt(tmp_path,trusted):
 
 def test_plan_infrastructure_only_preserves_current_image(tmp_path,trusted,monkeypatch):
     aws=FakeAWS(tmp_path)
-    monkeypatch.setattr(deliver,'source_changes',lambda *args:(False,True))
+    monkeypatch.setattr(deliver,'source_changes',lambda *args:False)
     monkeypatch.setenv('FILINGS_PRIVATE_CONFIG_JSON','{}')
     observed=[]
     def synth(directory,digest,private,settings,*,baseline=None):
@@ -356,7 +359,7 @@ def test_incompatible_retained_checkpoint_configuration_blocks_rollback(tmp_path
 
 def test_output_is_allowlisted():
     aws=SimpleNamespace(before={'templates':templates()})
-    bundle={'release':IDENTIFIER,'tooling_commit':COMMIT,'route':'infrastructure','reason':'reviewed_configuration_or_tooling',
+    bundle={'release':IDENTIFIER,'tooling_commit':COMMIT,'route':'infrastructure','reason':'reviewed_configuration',
         'baseline':aws.before,'target':templates(NEW),'private':'SECRET_CONTACT_VALUE'}
     output=json.dumps(safe_summary(bundle))
     assert 'SECRET_CONTACT_VALUE' not in output and REPO not in output and 'ECS::TaskDefinition' in output
@@ -486,3 +489,51 @@ def test_repair_interrupted_archive_never_restarts_worker(tmp_path, trusted, mon
     monkeypatch.setenv("DELIVERY_ENVIRONMENT", "production-infrastructure")
     deliver.apply(aws, **args, recovery=True)
     assert aws.ecs.trace == trace and aws.writes[-1].endswith("/receipt.json")
+
+
+def test_tooling_only_prepare_is_noop_and_uses_current_image(tmp_path, trusted, monkeypatch):
+    aws = FakeAWS(tmp_path)
+    monkeypatch.setattr(deliver, 'source_changes', lambda *args: False)
+    monkeypatch.setenv('FILINGS_PRIVATE_CONFIG_JSON', '{}')
+    monkeypatch.setattr(deliver, 'synthesize', lambda directory, digest, private, settings, **kwargs:
+        (templates(digest), archive(templates(digest))))
+    bundle, _ = deliver.prepare(aws, identifier=IDENTIFIER, commit=COMMIT, directory=tmp_path,
+        manifest=image_manifest(), published_digest=NEW)
+    assert (bundle['route'], bundle['reason'], bundle['digest']) == ('noop', 'no_runtime_change', OLD)
+    assert not aws.ecs.trace and not aws.updates
+
+
+@pytest.mark.parametrize('paths,expected', [(['scripts/deliver.py'], False),
+    (['.github/workflows/infra.yml', 'tests/unit/test_delivery.py'], False),
+    (['infra/cdk/ingestion_stack.py'], False), (['README.md'], False),
+    (['src/finbot_ingestion/__init__.py', 'scripts/deliver.py'], True),
+    (['pyproject.toml'], True), (['Dockerfile'], True), (['.dockerignore'], True)])
+def test_paths_select_image_only_without_forcing_infrastructure_review(paths, expected, monkeypatch):
+    monkeypatch.setattr(deliver.subprocess, 'run', lambda *args, **kwargs: None)
+    monkeypatch.setattr(deliver.subprocess, 'check_output', lambda *args, **kwargs: '\n'.join(paths))
+    assert deliver.source_changes(COMMIT, 'b'*40) is expected
+
+
+def test_application_plus_tooling_uses_automatic_exact_target(tmp_path, trusted, monkeypatch):
+    aws = FakeAWS(tmp_path)
+    monkeypatch.setenv('FILINGS_PRIVATE_CONFIG_JSON', '{}')
+    monkeypatch.setattr(deliver, 'synthesize', lambda directory, digest, private, settings, **kwargs:
+        (templates(digest), archive(templates(digest))))
+    bundle, _ = deliver.prepare(aws, identifier=IDENTIFIER, commit=COMMIT, directory=tmp_path,
+        manifest=image_manifest(), published_digest=NEW)
+    assert (bundle['route'], bundle['digest']) == ('application', NEW)
+    assert not aws.ecs.trace
+
+
+def test_approved_candidate_with_unknown_resource_blocks_before_stop(tmp_path, trusted, monkeypatch):
+    aws = FakeAWS(tmp_path)
+    value = candidate(aws, route='infrastructure')
+    value['target']['runtime']['Resources']['Unknown'] = {'Type': 'AWS::SSM::Parameter', 'Properties': {}}
+    assembly = archive(value['target'])
+    value['assembly_sha256'] = sha256(assembly)
+    aws.data[f'candidates/{IDENTIFIER}/assembly.zip'] = assembly
+    aws.data[f'candidates/{IDENTIFIER}/bundle.json'] = canonical(value)
+    monkeypatch.setenv('DELIVERY_ENVIRONMENT', 'production-infrastructure')
+    with pytest.raises(Blocked, match='resource_migration_required'):
+        deliver.apply(aws, identifier=IDENTIFIER, commit=COMMIT, candidate='v2', route='infrastructure', directory=tmp_path)
+    assert not aws.ecs.trace and not aws.updates and not aws.writes

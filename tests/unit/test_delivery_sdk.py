@@ -241,3 +241,16 @@ def test_snapshot_resolves_log_arn_before_comparing_execution_policy(aws, monkey
     observed['Statement'][0]['Resource']=log_arn+'/*'
     with pytest.raises(Blocked,match='runtime_policy_drift'):
         aws.snapshot(runner)
+
+
+@pytest.mark.parametrize('environment', ['production-plan', 'production'])
+def test_application_and_plan_must_not_acquire_second_manual_review(environment, monkeypatch):
+    rows = github_rows()
+    rows['environments/'+environment]['protection_rules'] = [
+        dict(type='required_reviewers', reviewers=[dict(type='User', reviewer=dict(id=8453151))])]
+    monkeypatch.setenv('GITHUB_REPOSITORY', REPOSITORY)
+    monkeypatch.setenv('GITHUB_REF', 'refs/heads/main')
+    monkeypatch.setenv('GITHUB_EVENT_NAME', 'push')
+    monkeypatch.setattr(deliver, 'github', rows.__getitem__)
+    with pytest.raises(Blocked, match='unexpected_application_reviewer'):
+        deliver.verify_github(COMMIT)

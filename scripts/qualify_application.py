@@ -10,7 +10,8 @@ import uuid
 
 from botocore.exceptions import ClientError
 
-from scripts.delivery_aws import AWS, PROOF_CHECKS
+from scripts.delivery_aws import AWS
+from scripts.authorization import PROOF_CHECKS, POLICY
 from scripts.delivery_core import canonical, require, sha256, release_id
 from scripts.deliver import verify_github, PRIVATE_CONTEXT
 from scripts.release import comparable, registration, release_signals
@@ -82,7 +83,7 @@ def qualify(aws, *, commit, identifier, directory):
                 'deny_other_task_roles', 'deny_bootstrap', 'deny_access_stack', 'pointer_scope_verified',
                 'baseline_seed_verified', 'singleton_restoration_verified'):
         checks[key] = True
-    aws.immutable(prefix+'qualification.json', canonical(dict(checks=checks, access_sha256=fingerprint,
+    aws.immutable(prefix+'qualification.json', canonical(dict(schema_version=2,deployment_policy=POLICY,checks=checks, access_sha256=fingerprint,
         source_commit=commit, release=identifier, operation='same_verified_image_singleton_handoff')))
 
 

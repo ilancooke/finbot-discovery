@@ -7,6 +7,16 @@ changes need one approval in GitHub; the pipeline handles the stop/apply/start.
 Use [CICD_DELIVERY](../../docs/CICD_DELIVERY.md) for the full migration contract.
 Historical setup commands are preserved in [DELIVERY_HISTORY](../../docs/DELIVERY_HISTORY.md).
 
+## Policy simplification status
+
+Step 5 is prepared locally; production retains the original App-backed policy.
+Use [the Step 6 transition](../../docs/CICD_POLICY_TRANSITION.md) for the existing
+installation. Do not rerun initial installation, seed, qualifier or historical
+activation scripts to remove the App. The steps below describe fresh setup and
+historical installation prerequisites; the new synthetic proof uses schema 2 with
+all checks false and automatic mode disabled. Initial qualification still requires
+separately authorized actual permission/provider/seed/gate evidence.
+
 ## Prepare once
 
 Run from this repository with its application/CDK environments and pinned Node

@@ -6,7 +6,7 @@ This replaces per-document `ArtifactReady`. The producer topic is
 `<prefix>-<environment>-filing-ready` (`finbot-prod-filing-ready` in production).
 CDK exports it as `FilingTopicArn` and supplies `FILING_READY_TOPIC_ARN` to the
 application. Earnings owns its subscribed SQS queue on this new topic.
-Implementation is local; production activation is a separate release operation.
+This contract is deployed and was preserved by the Phase 4 delivery rollout.
 
 The notification contains references, not document bytes.
 
@@ -173,8 +173,9 @@ validation must accept it before this producer sends it. Release notifications
 first, earnings second, and filings last, using each package's existing release
 workflow. Existing saved FilingReady events are never enriched, reopened or
 republished. No historical replay, extraction rerun, notification resend, state
-migration, new AWS resource or permission is needed. This local change is prepared;
-cloud release remains a separately authorized operation.
+migration, new AWS resource or permission is needed. Phase-0 inspection verified
+this addition already deployed; Phase 4 preserved it. The consumer-first sequence
+above records the original rollout order, not an outstanding activation step.
 
 The complete UTF-8 notification is bounded to 256 KiB before saving/publishing;
 DynamoDB records retain the existing 400-KB validation. A manifest that exceeds a

@@ -149,7 +149,7 @@ gh api repos/ilancooke/finbot-filings/environments/production/deployment-branch-
 
 The production environment/branch files do not enable delivery or start ECS tasks. Keep
 `FINBOT_DELIVERY_ENABLED` unset/false and `FINBOT_ACTIVATION_APPROVED` unset/false
-until the applicable steps in [DEPLOYMENT.md](../../docs/DEPLOYMENT.md) are complete.
+until the applicable steps in [DEPLOYMENT.md](DEPLOYMENT.md) are complete.
 Code publication is a separate setup step.
 
 ## Production variables
@@ -267,14 +267,14 @@ The producer now targets `finbot-prod-filing-ready` through the CDK-managed
 CDK deployment and a new baseline ARN before active application delivery.
 Pause/stop first, stage the compatible new digest at zero, reconcile both stacks
 and saved GitHub baseline variables, then explicitly activate. See the exact
-[FilingReady rollout](../../docs/DEPLOYMENT.md#filingready-rollout). An old baseline
+[FilingReady rollout](DEPLOYMENT.md#filingready-rollout). An old baseline
 or old application image is not a compatible active combination. Keep the legacy
 topic/export intact during cutover; subscriptions are not transferred automatically.
 
 ## Checkpoint compatibility
 
 Filtering is delivered. For future incompatible schema/configuration changes,
-follow [filtering compatibility](../../docs/DEPLOYMENT.md#filtering-compatibility):
+follow [filtering compatibility](DEPLOYMENT.md#filtering-compatibility):
 pause delivery, stop/wait, stage at zero, reconcile CDK to the verified image/config
 and update the baseline variable before activation. Historical pre-filter images
 cannot read skip checkpoints and are unsuitable active rollback targets.

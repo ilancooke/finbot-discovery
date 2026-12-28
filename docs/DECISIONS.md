@@ -82,8 +82,8 @@ cross-process admission guarantees; do not add coordination speculatively.
 <a id="adr-007"></a>
 ## ADR 007 — Application and CDK in one repository
 
-The manual infrastructure-delivery portion is superseded locally by ADR 029;
-installation remains pending. The original decision follows.
+The manual infrastructure-delivery portion is superseded by the installed
+coordinator in ADR 029. The original decision follows as historical rationale.
 
 **Accepted.** Keep tightly coupled application and `infra/cdk/` code together.
 GitHub delivers application images; operators deploy infrastructure manually.
@@ -550,7 +550,8 @@ if a measured operational need justifies budgeted ticker-specific metric series.
 ## ADR 025 — Push main to validate and deploy with automated singleton handoff
 
 Workflow layout, copied baseline variables and raw-digest dispatch are superseded
-locally by ADR 029. The original decision and handoff rationale follow.
+by the installed ADR 029 coordinator. The original decision and handoff rationale
+follow as historical evidence.
 
 **Accepted 2026-10-21; implemented locally, live GitHub configuration pending.**
 The maintainer works directly on `main`. Routine application releases should need
@@ -676,7 +677,10 @@ rollback. Publish exactly the tested image, prove its config ID/digest, resolve 
 baseline output from CloudFormation and synthesize once with explicit protected
 private settings. Infrastructure-only releases retain the verified active image;
 mixed releases bind the compatible tested image into one reviewed assembly. Actual
-resource changes determine the route; paths only add conservative review hints.
+resource changes determine the route. The installed old policy adds conservative
+path-based review hints; Step 5 prepares their removal for the separately authorized
+[policy cutover](CICD_POLICY_TRANSITION.md). The owner merging main becomes the
+workflow trust boundary; scoped execution and actual-target validation remain.
 Docs/no-op changes do not restart. Unknown/unsupported migrations fail before stop.
 
 Keep the existing application's narrowly scoped ECS/ECR identity. Add protected

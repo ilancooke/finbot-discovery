@@ -95,7 +95,10 @@ def main(argv=None):
         (output/'github-environments.json').write_bytes(canonical(specification['github']))
         from scripts.delivery_aws import PROOF_CHECKS
         from scripts.delivery_core import COMPATIBILITY, REPOSITORY
-        (output/'permission-proof.example.json').write_bytes(canonical(dict(account=value['account'],runtime_stack=value['runtime_stack'],
+        (output/'permission-proof.example.json').write_bytes(canonical(dict(schema_version=2,deployment_policy='owner-reviewed-main-v1',
+            account=value['account'],runtime_stack=value['runtime_stack'],
+            qualification_release='REVIEW_ACTUAL_QUALIFICATION_RELEASE',source_commit='REVIEW_ACTUAL_QUALIFICATION_COMMIT',
+            qualification_evidence=None,policy_evidence=None,
             access_sha256='REVIEW_INSTALLED_ACCESS_FINGERPRINT',checks={key:False for key in PROOF_CHECKS})))
         (output/'seed-attestation.example.json').write_bytes(canonical(dict(release=value['seed_release'],
             tooling_commit='REVIEW_CURRENT_CHECKOUT_COMMIT',snapshot_sha256='REVIEW_CURRENT_SNAPSHOT_SHA256',digest=digest,

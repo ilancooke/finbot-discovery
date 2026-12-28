@@ -15,9 +15,8 @@ from botocore.exceptions import ClientError
 from scripts.delivery_core import Blocked, canonical, require, sha256, release_id, image_digest, single, verify_image_manifest
 from scripts.release import Release, comparable, registration
 
-PROOF_CHECKS = ("independent_workflow_protection", "pointer_scope_verified", 'application_success', 'deny_cloudformation', 'deny_iam', 'deny_other_service',
-                'deny_other_task_roles', 'deny_bootstrap', 'deny_access_stack', 'exact_provider_path_verified',
-                'baseline_seed_verified', 'github_gates_verified', 'singleton_restoration_verified')
+from scripts.authorization import PROOF_CHECKS, read_evidence, validate_proof
+
 STABLE = {'CREATE_COMPLETE', 'UPDATE_COMPLETE', 'UPDATE_ROLLBACK_COMPLETE'}
 APPLICATION_METADATA_POLICY = 'ExistingApplicationPolicyAA1E6463'
 
@@ -388,16 +387,9 @@ class AWS(History):
     def proof(self):
         if not self.settings['automatic_application_enabled']:
             return False
-        reference = self.settings['permissions_proof']
-        require(isinstance(reference, dict) and set(reference) == {'key','version_id','sha256'} and
-                reference['key'].startswith('authorization/'), 'missing_permissions_proof')
-        raw = self.get(reference['key'], version=reference['version_id'])
-        require(sha256(raw) == reference['sha256'], 'wrong_permissions_proof')
-        proof = json.loads(raw)
-        require(proof.get('account') == self.settings['account'] and proof.get('runtime_stack') == self.settings['runtime_stack']
-                and all(proof.get('checks',{}).get(k) is True for k in PROOF_CHECKS)
-                and proof.get('access_sha256') == self.access_fingerprint(), 'unverified_permissions')
-        return True
+        proof = read_evidence(self.get, self.settings['permissions_proof'])
+        return validate_proof(proof, self.settings, self.get, self.access_fingerprint(),
+            repository='ilancooke/finbot-filings', subject_prefix='repo:ilancooke@8453151/finbot-filings@1341430877')
 
     def baseline_receipt(self, state):
         receipt = super().baseline_receipt(state)

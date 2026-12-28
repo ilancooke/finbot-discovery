@@ -47,10 +47,12 @@ def verify_github(commit):
                 {'protected_branches':False,'custom_branch_policies':True}, 'unsafe_environment')
         policies = github('environments/'+name+'/deployment-branch-policies?per_page=100')
         require(policies['total_count'] == 1 and [(p['name'],p['type']) for p in policies['branch_policies']] == [('main','branch')], 'unsafe_environment_branch')
+        rules = [p for p in actual['protection_rules'] if p['type'] == 'required_reviewers']
         if name == 'production-infrastructure':
-            rules = [p for p in actual['protection_rules'] if p['type'] == 'required_reviewers']
             require(len(rules) == 1 and [(r['type'], r['reviewer']['id'])
                     for r in rules[0]['reviewers']] == [('User', 8453151)], 'missing_infrastructure_reviewer')
+        else:
+            require(not rules, 'unexpected_application_reviewer')
 
 
 def source_changes(previous, current):
@@ -58,10 +60,8 @@ def source_changes(previous, current):
     subprocess.run(['git','merge-base','--is-ancestor',previous,current], cwd=ROOT, check=True, capture_output=True)
     paths = subprocess.check_output(['git','diff','--name-only',previous,current], cwd=ROOT, text=True).splitlines()
     app = any(p.startswith('src/') or p in {'Dockerfile','.dockerignore','pyproject.toml'} for p in paths)
-    def routine(p):
-        return p.startswith('src/') or p.startswith('tests/') and not any(x in p for x in ('delivery','release','workflow')) or p == 'README.md' or p.startswith('docs/') and p.endswith('.md')
-    tooling = any(not routine(p) for p in paths)
-    return app, tooling
+    # Paths choose which tested image to retain, never whether owner approval is needed.
+    return app
 
 
 def write_private(path, data):
@@ -168,7 +168,7 @@ def prepare(aws, *, identifier, commit, directory, manifest=None, published_dige
     runner = aws.runner(directory/'checkpoint.json')
     baseline = aws.snapshot(runner)
     receipt = aws.baseline_receipt(baseline)
-    app_changed, tooling_changed = source_changes(receipt['tooling_commit'], commit)
+    app_changed = source_changes(receipt['tooling_commit'], commit)
     if rollback:
         retained = aws.retained(rollback)
         require(retained['configuration_sha256'] == sha256(canonical(comparable(baseline['baseline_task']))), 'incompatible_rollback_configuration')
@@ -204,7 +204,7 @@ def prepare(aws, *, identifier, commit, directory, manifest=None, published_dige
     verify_image_manifest(manifest)
     aws.image(digest,manifest)
     verify_target(target, baseline, digest, aws.settings)
-    route, reason = classify(baseline['templates'],target,tooling_changed=tooling_changed,
+    route, reason = classify(baseline['templates'],target,
         access_verified=aws.proof(), digest_changed=digest != baseline['digest'], task_policy_ids=aws.settings['task_policy_ids'])
     verify_github(commit)
     version = aws.put(f'candidates/{identifier}/assembly.zip',assembly)
@@ -321,8 +321,7 @@ def apply(aws, *, identifier, commit, candidate, route, directory, recovery=Fals
     if mode == 'current':
         bundle['result'] = 'verified_running' if observed['service']['desiredCount'] else 'verified_paused'
         return bundle
-    _, tooling = source_changes(receipt['tooling_commit'],bundle['tooling_commit'])
-    actual_route, reason = classify(before['templates'],bundle['target'],tooling_changed=tooling,
+    actual_route, reason = classify(before['templates'],bundle['target'],
         access_verified=aws.proof(),digest_changed=bundle['digest'] != before['digest'],task_policy_ids=aws.settings['task_policy_ids'])
     require((actual_route,reason) == (route,bundle['reason']), 'changed_classification')
     verify_target(bundle['target'], before, bundle['digest'], aws.settings)
@@ -476,7 +475,7 @@ def entry(argv=None):
                     reasons = {'tested_image_only':'The tested image changes; production settings stay the same.',
                         'no_runtime_change':'There is no intended production change.',
                         'automatic_access_not_proven':'Automatic deployment permissions still need verification.',
-                        'reviewed_configuration_or_tooling':'Infrastructure, operational configuration or pipeline tooling changed.'}
+                        'reviewed_configuration':'Supported infrastructure or operational configuration changed.'}
                     summary.write('### Filings delivery: '+titles[route]+'\n\n')
                     summary.write('Commit: `'+outcome['commit']+'`  \nRelease: `'+outcome['release']+'`\n\n')
                     if route == 'infrastructure':

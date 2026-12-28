@@ -214,8 +214,11 @@ excluded from the production image. See [company operations](docs/DEPLOYMENT.md#
 The [delivery automation guide](docs/CICD_DELIVERY.md) records the installed
 coordinator, verified access boundaries and retained release evidence. Successful
 main CI transfers its exact tested image for automatic application delivery.
-Infrastructure changes require owner approval; changes to delivery tooling also
-require independent review of the exact revision.
+Infrastructure changes require owner approval. Production still uses Deploy Guard's
+exact-revision review for tooling changes. The locally prepared
+[policy transition](docs/CICD_POLICY_TRANSITION.md) removes that extra review in a
+separate live cutover; it is not installed yet. After cutover, actual target changes
+will determine review, and tooling-only changes with no runtime effect will be no-ops.
 
 Production remains an AWS ECS/Fargate worker. The Dockerfile and `.dockerignore`
 exist for that deployment. Hosted GitHub CI builds the Linux ARM64 image, checks
@@ -316,9 +319,10 @@ are retained, including unsupported formats, so consumers report format failures
 explicitly instead of silently losing documents. Duplicate complete-submission
 TXT/ZIP bundles and XBRL/cover metadata remain excluded.
 
-This release is prepared locally; deploy earnings capacity configuration first,
-then this Fargate release. Existing excluded/unresolved 6-Ks are not reopened by
-deployment. Already-admitted v3 work finishes under its historical selector and
+Phase-0 inspection verified this producer behavior and the compatible earnings
+capacity configuration already deployed; Phase 4 preserved them. The original
+consumer-first release order is historical. Existing excluded/unresolved 6-Ks are
+not reopened by deployment. Already-admitted v3 work finishes under its historical selector and
 frozen membership. Backfill is a separate preview/apply operation with private
 before/after audits and preserved failure counters. Normal extraction and email
 notifications follow after ingestion restarts. See [6-K backfill](docs/SIX_K_BACKFILL.md).
@@ -605,7 +609,7 @@ utilities need only their own relevant settings.
 | DynamoDB execution | Connect/read timeouts 5/10 seconds, 3 attempts, page size 100, 4 workers, 4 CAS attempts, maximum date span 366 days; `DYNAMODB_*` names below |
 | Storage/messaging | Required `ARTIFACT_BUCKET`, same-region standard `FILING_READY_TOPIC_ARN`, standard `INGESTION_DEAD_LETTER_QUEUE_URL`; `MAX_ARTIFACT_BYTES=67108864` |
 | Ingestion | AWS connect/read 5/30 seconds, attempts/workers 3/2, stage failures 3, checkpoint/dead-letter attempts 3/3, inflight artifacts 2, recovery page 100, backoff 1/30 seconds; `INGESTION_*` names below |
-| Deferred SEC 404 | Native enabled=true; window 86400 seconds, deferred admissions 30, admissions per recovery pass 1, reservation 300 seconds. CDK explicitly overrides enabled=false pending activation. See [source retries](docs/SOURCE_RETRIES.md). |
+| Deferred SEC 404 | Native enabled=true; window 86400 seconds, deferred admissions 30, admissions per recovery pass 1, reservation 300 seconds. CDK defaults false for fresh configurations; the reviewed production configuration is true and preserved by delivery. See [source retries](docs/SOURCE_RETRIES.md). |
 | Calendar | Provider `placeholder` or `yahoo` (default placeholder), lookahead/near-term 30/3 days, full/near-term refresh 86400/0 seconds, stale after 172800 seconds, maximum companies/events 1000/5000, company page 100, provider attempts 1 for Yahoo or 3 otherwise, checkpoint attempts 3, backoff 1/30 seconds |
 | Yahoo | HTTP timeout 20 seconds, request spacing 1 second, page size 100, maximum pages per slice 20, HTTP attempts 300, raw rows 30000, whole-fetch deadline 600 seconds, request attempts 2, backoff cap 30 seconds, cache `/tmp/finbot-yahoo`; `YAHOO_*` names below |
 | Runtime | XNYS / America/New_York, active/safety 10/3600 seconds, reload/recovery/tick 300/60/1 seconds, refresh retry 60 seconds, poll/enumeration workers 2/1, company/filing/artifact queues 1000/100/200 |
@@ -775,8 +779,9 @@ npm run synth -- --no-lookups
 
 Use [DEPLOYMENT.md](docs/DEPLOYMENT.md) for real configuration and deployment;
 never deploy the default dummy inputs. CDK owns retained state and a runtime
-service at desired count zero. After the separately reviewed one-time
-[installation](infra/github/README.md), push to main and watch
+service declared at desired count zero. The coordinator preserves the actual
+reviewed running or paused count; production remains enabled. One-time
+[installation](infra/github/README.md) is complete. Push to main and watch
 [CI](.github/workflows/ci.yml). It validates and builds/tests one ARM64 image;
 [infra.yml](.github/workflows/infra.yml) coordinates its publication, private plan,
 approval when needed, deployment and verification. Image-only changes use the
@@ -792,8 +797,10 @@ Rollback preserves current settings and checkpoint compatibility. Initial activa
 data recovery and unsupported migrations remain separate explicit operations.
 The original singleton handoff, separate revision/count updates and bounded
 restoration remain in place. Expect downtime and the 150-second startup quiet period.
-Publishing these changes and enabling delivery remain separately authorized rollout
-steps; the new delivery flag defaults off.
+Both delivery flags and automatic application mode are enabled after actual
+qualification. Fresh installation payloads default off; do not reapply them to the
+running installation for an ordinary release. Deployment tooling changes also
+require independent approval of the exact revision.
 The customized account/region bootstrap template is version-controlled under
 [infra/bootstrap](infra/bootstrap/README.md), with its pinned origin, SSE-S3
 policy, explicit deployment parameters and update procedure. Bootstrap remains a separately

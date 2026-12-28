@@ -174,4 +174,6 @@ expiry without a fabricated HTTP attempt, partial package bytes, operator recove
 and a 50-filing deferred backlog alongside fresh acquisition. Existing native
 capacity/rate-limit tests also passed. These are offline tests, not measured live
 SEC availability or a production latency guarantee. Hosted ARM64 image validation
-and production rollout remain pending; no AWS runtime changes were performed.
+and production rollout were pending at that local checkpoint. Subsequent Phase-0
+inspection verified the feature deployed/enabled; Phase 4 preserved the settings.
+See [current delivery status](CICD_DELIVERY.md).

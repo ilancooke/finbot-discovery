@@ -62,7 +62,9 @@ def test_automatic_role_cannot_inherit_infrastructure_or_bootstrap_authority():
     else:
         assert application["execution_mode"] == "existing_singleton_handoff"
         assert {item["change"] for item in value["automatic_allowlist"]} == {"container_image_digest_only", "singleton_handoff_only"}
-    assert {"iam_or_resource_policies", "environment_or_operational_configuration", "consumption_or_recovery_state", "mixed_application_and_infrastructure", "unrecognized_change"} <= set(value["approval_required"])
+    assert {"iam_or_resource_policies", "environment_or_operational_configuration", "consumption_or_recovery_state", "mixed_application_and_infrastructure"} <= set(value["approval_required"])
+    assert "release_tooling_or_authorization_rules" not in value["approval_required"]
+    assert "unknown_or_unsupported_target" in value["blocked_until_replanned"]
     assert {"wrong_artifact_or_checksum", "changed_deployed_baseline", "unexplained_drift", "incompatible_rollback"} <= set(value["blocked_until_replanned"])
 
 

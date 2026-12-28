@@ -138,11 +138,10 @@
     "recipient_or_cutoff_or_limits",
     "consumption_or_recovery_state",
     "initial_activation",
-    "release_tooling_or_authorization_rules",
-    "mixed_application_and_infrastructure",
-    "unrecognized_change"
+    "mixed_application_and_infrastructure"
   ],
   "blocked_until_replanned": [
+    "unknown_or_unsupported_target",
     "wrong_artifact_or_checksum",
     "wrong_repository_or_branch",
     "superseded_normal_release",
