@@ -9,7 +9,7 @@ COMPATIBILITY = 'filings-filing-ready-source-retries-v1'
 FILINGS = 'ilancooke/finbot-filings'
 DISCOVERY = 'ilancooke/finbot-discovery'
 # Reviewed cutover pin. Never select a trusted repository from workflow inputs.
-REPOSITORY = FILINGS
+REPOSITORY = DISCOVERY
 
 
 def subject_for(repository):

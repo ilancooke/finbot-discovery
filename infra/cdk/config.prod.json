@@ -2,7 +2,7 @@
   "region": "us-east-1",
   "environment": "prod",
   "prefix": "finbot",
-  "github_subject": "repo:ilancooke@8453151/finbot-filings@1341430877:environment:production",
+  "github_subject": "repo:ilancooke@8453151/finbot-discovery@1341430877:environment:production",
   "image_digest": "sha256:eacef47390c6b9f481dfee46f40f82f43a29a01008b4e546355e2932efc8f197",
   "monitoring_enabled": true,
   "discovery_latency_alarm_enabled": false,
