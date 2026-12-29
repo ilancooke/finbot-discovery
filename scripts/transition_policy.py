@@ -20,12 +20,10 @@ from botocore.exceptions import ClientError
 
 from scripts.authorization import (ENVIRONMENTS, POLICY, PROOF_CHECKS, QUALIFICATION_CHECKS,
     github_gates, identity, read_evidence, reference, validate_proof, provider_evidence)
-from scripts.delivery_core import canonical, sha256, require
+from scripts.delivery_core import REPOSITORY, SUBJECT, canonical, sha256, require
 from scripts.delivery_aws import AWS
 
 ROOT = Path(__file__).resolve().parents[1]
-REPOSITORY = "ilancooke/finbot-filings"
-SUBJECT = "repo:ilancooke@8453151/finbot-filings@1341430877"
 FLAGS = ("FINBOT_DELIVERY_ENABLED", "FILINGS_DELIVERY_V2_ENABLED")
 
 

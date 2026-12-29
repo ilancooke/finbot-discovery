@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 import pytest
 from scripts.authorization import POLICY, PROOF_CHECKS, QUALIFICATION_CHECKS
-from scripts.delivery_core import canonical, sha256
+from scripts.delivery_core import SUBJECT, canonical, sha256
 from scripts.delivery_aws import AWS
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -41,7 +41,7 @@ def authorization(config):
             branches=[dict(name="main", type="branch")], custom_app_ids=[],
             reviewers=[dict(type="User", id=8453151)] if n == "production-infrastructure" else [])
             for n in ("production-plan", "production", "production-infrastructure")},
-        oidc=dict(use_immutable_subject=True, sub_claim_prefix="repo:ilancooke@8453151/finbot-filings@1341430877"))
+        oidc=dict(use_immutable_subject=True, sub_claim_prefix=SUBJECT))
     proof = {k: policy[k] for k in ("account", "runtime_stack", "access_sha256", "qualification_release", "source_commit")}
     proof.update(schema_version=2, deployment_policy=POLICY, qualification_evidence=qref,
         policy_evidence=store("policy", policy), checks={k: True for k in PROOF_CHECKS})

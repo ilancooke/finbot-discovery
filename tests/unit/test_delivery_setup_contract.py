@@ -13,7 +13,8 @@ def specification():
 
 def test_setup_cannot_activate_delivery_or_replace_rollout_authorization():
     value = specification()
-    assert value["package"] == ROOT.name
+    # The original setup record is immutable across checkout names.
+    assert value["package"] == "finbot-filings"
     assert value["status"] == "proposal_only"
     activation = value["activation"]
     assert activation["applied"] is False

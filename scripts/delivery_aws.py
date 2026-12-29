@@ -12,7 +12,7 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
-from scripts.delivery_core import Blocked, canonical, require, sha256, release_id, image_digest, single, verify_image_manifest
+from scripts.delivery_core import REPOSITORY, SUBJECT, Blocked, canonical, require, sha256, release_id, image_digest, single, verify_image_manifest
 from scripts.release import Release, comparable, registration
 
 from scripts.authorization import PROOF_CHECKS, read_evidence, validate_proof
@@ -345,6 +345,11 @@ class AWS(History):
             self._access = self._read_access()
         return self._access
 
+    def refresh_access(self):
+        """Operator phases must recheck access before each environment write."""
+        self._access = self._read_access()
+        return self._access, deepcopy(self._access_documents)
+
     def _attached_documents(self, name):
         attached = self.iam.list_attached_role_policies(RoleName=name)
         require(not attached.get('IsTruncated') and len(attached['AttachedPolicies']) <= 1, 'unexpected_managed_policy')
@@ -389,7 +394,7 @@ class AWS(History):
             return False
         proof = read_evidence(self.get, self.settings['permissions_proof'])
         return validate_proof(proof, self.settings, self.get, self.access_fingerprint(),
-            repository='ilancooke/finbot-filings', subject_prefix='repo:ilancooke@8453151/finbot-filings@1341430877')
+            repository=REPOSITORY, subject_prefix=SUBJECT)
 
     def baseline_receipt(self, state):
         receipt = super().baseline_receipt(state)
@@ -401,7 +406,7 @@ class AWS(History):
         release_id(identifier)
         receipt = json.loads(self.get(f'releases/{identifier}/receipt.json'))
         require(receipt.get('release') == identifier and receipt.get('result') == 'verified', 'unverified_retained_release')
-        verify_image_manifest(receipt['manifest'])
+        verify_image_manifest(receipt['manifest'], retained=True)
         self.image(receipt['digest'],receipt['manifest'])
         return receipt
 

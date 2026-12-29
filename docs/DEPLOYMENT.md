@@ -9,6 +9,12 @@
 
 # Deployment and recovery runbook
 
+See the [repository rename procedure](REPOSITORY_RENAME.md) for the offline
+trust comparison, historical image checks and cutover prerequisites.
+The administrator-only `scripts.repository_migration` utility prepares and
+verifies the transition, records the baseline, installs renewed authorization
+and supports recovery. Apply and recover require separate live approval.
+
 The co-registrant/Exhibit 99 source is in the verified phase-0 baseline. Its original
 consumer-first release order was notifications provenance compatibility, earnings v7
 with issuer attribution/source validation, then this producer. Preserve current universe, cutoffs, queues and checkpoints.

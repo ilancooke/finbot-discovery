@@ -3,7 +3,7 @@ from datetime import datetime
 import json
 import re
 from pathlib import Path
-from scripts.delivery_core import sha256, require, release_id
+from scripts.delivery_core import DISCOVERY, FILINGS, subject_for, sha256, require, release_id
 
 POLICY = "owner-reviewed-main-v1"
 PROOF_CHECKS = ("pointer_scope_verified", "application_success", "deny_cloudformation", "deny_iam", "deny_other_service",
@@ -53,7 +53,7 @@ def github_gates(environments, oidc, repository, subject_prefix):
 
 
 def validate_proof(value, settings, read, access, *, repository, subject_prefix):
-    require(type(value.get("schema_version")) is int and value["schema_version"] == 2
+    require(type(value.get("schema_version")) is int and value["schema_version"] in (2, 3)
             and value.get("deployment_policy") == POLICY, "unsupported_authorization_policy")
     identity(value, settings)
     checks = value.get("checks", {})
@@ -80,8 +80,26 @@ def validate_proof(value, settings, read, access, *, repository, subject_prefix)
     require(observed.tzinfo is not None, "invalid_policy_timestamp")
     previous = read_evidence(read, policy.get("previous_authorization"))
     identity(previous, settings)
-    require(previous.get("access_sha256") == access and previous.get("qualification_release") == value["qualification_release"]
-            and previous.get("source_commit") == value["source_commit"], "wrong_previous_authorization")
+    if value["schema_version"] == 3:
+        # One bounded rename edge. Preserve the actual v2 parent and its distinct
+        # fingerprint rather than manufacturing a previous approval for new access.
+        require(repository == DISCOVERY and subject_prefix == subject_for(DISCOVERY)
+                and previous.get("schema_version") == 2
+                and previous["access_sha256"] != access
+                and previous["qualification_release"] != q["release"], "invalid_rename_parent")
+        validate_proof(previous, settings, read, previous["access_sha256"],
+                       repository=FILINGS, subject_prefix=subject_for(FILINGS))
+        original = read_evidence(read, previous["qualification_evidence"])
+        require(all(original[k] == evidence[k] for k in
+                    ("migration_run", "migration_jobs", "provider_catalogue_sha256")),
+                "changed_provider_evidence")
+        require(q.get("operation") == "same_verified_image_singleton_handoff"
+                and q.get("deployment_policy") == POLICY and q.get("schema_version") == 2
+                and q["release"].startswith(q["source_commit"] + "-")
+                and policy["tooling_commit"] == q["source_commit"], "invalid_rename_qualification")
+    else:
+        require(previous.get("access_sha256") == access and previous.get("qualification_release") == value["qualification_release"]
+                and previous.get("source_commit") == value["source_commit"], "wrong_previous_authorization")
     require(policy.get("provider_path") == {"assessment": "unchanged", "qualification_release": value["qualification_release"],
             "access_sha256": access}, "provider_path_requires_qualification")
     provider_evidence(evidence)

@@ -169,10 +169,11 @@ def prepare(aws, *, identifier, commit, directory, manifest=None, published_dige
     baseline = aws.snapshot(runner)
     receipt = aws.baseline_receipt(baseline)
     app_changed = source_changes(receipt['tooling_commit'], commit)
+    source_receipt = None
     if rollback:
-        retained = aws.retained(rollback)
-        require(retained['configuration_sha256'] == sha256(canonical(comparable(baseline['baseline_task']))), 'incompatible_rollback_configuration')
-        manifest, digest = retained['manifest'], retained['digest']
+        source_receipt = aws.retained(rollback)
+        require(source_receipt['configuration_sha256'] == sha256(canonical(comparable(baseline['baseline_task']))), 'incompatible_rollback_configuration')
+        manifest, digest = source_receipt['manifest'], source_receipt['digest']
         # Current tooling + current infrastructure/settings. Never replay an old stack.
         target = deepcopy(baseline['templates'])
         _, task = single(target['runtime'], 'AWS::ECS::TaskDefinition')
@@ -197,11 +198,17 @@ def prepare(aws, *, identifier, commit, directory, manifest=None, published_dige
             require(published_digest, 'missing_tested_digest')
             digest = published_digest
         else:
+            source_receipt = receipt
             manifest, digest = receipt['manifest'], baseline['digest']
         private = json.loads(os.environ.pop('FILINGS_PRIVATE_CONFIG_JSON'))
         target, assembly = synthesize(directory, digest, private, aws.settings, baseline=baseline['templates'])
     PRIVATE_CONTEXT['prepared_target'] = target
-    verify_image_manifest(manifest)
+    verify_image_manifest(manifest, retained=source_receipt is not None)
+    # Link old-name evidence to a verified release for apply and recovery.
+    historical_release = None
+    if manifest['repository'] != REPOSITORY:
+        historical_release = source_receipt['release']
+        require(digest == source_receipt['digest'], 'wrong_retained_digest')
     aws.image(digest,manifest)
     verify_target(target, baseline, digest, aws.settings)
     route, reason = classify(baseline['templates'],target,
@@ -211,6 +218,8 @@ def prepare(aws, *, identifier, commit, directory, manifest=None, published_dige
     bundle = dict(schema_version=1, release=identifier, tooling_commit=commit, rollback_release=rollback,
         manifest=manifest, digest=digest, baseline=baseline, parent=aws.pointer_etag, target=target, route=route, reason=reason,
         bindings_sha256=sha256(canonical(aws.settings)), access_sha256=access_fingerprint, assembly_version=version, assembly_sha256=sha256(assembly))
+    if historical_release:
+        bundle['historical_release'] = historical_release
     aws.private_diff(f'candidates/{identifier}/', baseline['templates'], target)
     candidate = aws.put(f'candidates/{identifier}/bundle.json',canonical(bundle))
     return bundle, candidate
@@ -294,6 +303,20 @@ def handoff(aws, runner, bundle, *, is_current):
         raise
 
 
+def verify_candidate_manifest(aws, bundle):
+    manifest = bundle['manifest']
+    historical = manifest.get('repository') != REPOSITORY
+    verify_image_manifest(manifest, retained=historical)
+    if historical:
+        source = release_id(bundle.get('historical_release', ''))
+        if bundle['rollback_release']:
+            require(source == bundle['rollback_release'], 'wrong_retained_release')
+        else:
+            require(bundle['digest'] == bundle['baseline']['digest'], 'wrong_retained_digest')
+        receipt = aws.retained(source)
+        require(receipt['manifest'] == manifest and receipt['digest'] == bundle['digest'], 'wrong_retained_image')
+
+
 def apply(aws, *, identifier, commit, candidate, route, directory, recovery=False):
     release_id(identifier)
     verify_github(commit)
@@ -311,7 +334,7 @@ def apply(aws, *, identifier, commit, candidate, route, directory, recovery=Fals
     with zipfile.ZipFile(io.BytesIO(assembly)) as archive:
         for kind in ('state','runtime'):
             require(json.loads(archive.read(f'finbot-prod-{kind}.template.json')) == bundle['target'][kind], 'assembly_template_mismatch')
-    verify_image_manifest(bundle['manifest'])
+    verify_candidate_manifest(aws, bundle)
     aws.image(bundle['digest'],bundle['manifest'])
     aws.drift()
     runner = aws.runner(directory/'checkpoint.json')

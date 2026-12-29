@@ -86,3 +86,13 @@ def test_fresh_access_is_compared_on_each_new_job(authorization):
     aws, _, _, _, _, _ = authorization
     aws.access_fingerprint = lambda: "changed"
     with pytest.raises(Blocked, match="changed_effective_access"): aws.proof()
+
+
+def test_other_repository_name_cannot_authorize_delivery(authorization):
+    from scripts.delivery_core import DISCOVERY, FILINGS, REPOSITORY, subject_for
+    aws, _, policy, _, _, publish = authorization
+    other = DISCOVERY if REPOSITORY == FILINGS else FILINGS
+    policy["oidc"]["sub_claim_prefix"] = subject_for(other)
+    publish()
+    with pytest.raises(Blocked, match="unsafe_oidc"):
+        aws.proof()

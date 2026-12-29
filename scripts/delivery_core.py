@@ -6,7 +6,19 @@ from pathlib import Path
 import re
 
 COMPATIBILITY = 'filings-filing-ready-source-retries-v1'
-REPOSITORY = 'ilancooke/finbot-filings'
+FILINGS = 'ilancooke/finbot-filings'
+DISCOVERY = 'ilancooke/finbot-discovery'
+# Reviewed cutover pin. Never select a trusted repository from workflow inputs.
+REPOSITORY = FILINGS
+
+
+def subject_for(repository):
+    if repository not in (FILINGS, DISCOVERY):
+        raise ValueError("unexpected_repository")
+    return f"repo:ilancooke@8453151/{repository.split('/')[1]}@1341430877"
+
+
+SUBJECT = subject_for(REPOSITORY)
 
 
 class Blocked(RuntimeError):
@@ -36,8 +48,11 @@ def image_digest(value):
     return value
 
 
-def verify_image_manifest(manifest, *, commit=None, run=None, attempt=None, tar=None):
-    require(manifest.get('schema_version') == 1 and manifest.get('repository') == REPOSITORY
+def verify_image_manifest(manifest, *, commit=None, run=None, attempt=None, tar=None, retained=False):
+    # Only archived evidence may carry the pre-rename name. CI inputs stay exact.
+    historical = (retained and REPOSITORY == DISCOVERY and manifest.get('repository') == FILINGS
+                  and all(v is None for v in (commit, run, attempt, tar)))
+    require(manifest.get('schema_version') == 1 and (manifest.get('repository') == REPOSITORY or historical)
             and manifest.get('platform') == 'linux/arm64' and manifest.get('compatibility') == COMPATIBILITY, 'unverified_image')
     require(bool(re.fullmatch(r'[0-9a-f]{40}', manifest.get('source_commit', ''))), 'invalid_image_source')
     image_digest(manifest.get('image_id', ''))

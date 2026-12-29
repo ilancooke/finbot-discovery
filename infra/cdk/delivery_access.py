@@ -5,7 +5,14 @@ from aws_cdk import Stack, CfnOutput, RemovalPolicy
 from aws_cdk import aws_iam as iam, aws_s3 as s3
 
 PREFIX = 'finbot-filings'
-SUBJECT = 'repo:ilancooke@8453151/finbot-filings@1341430877'
+# Share the runtime role's reviewed immutable identity. Resource names stay fixed.
+_production = json.loads(Path(__file__).with_name("config.prod.json").read_text())["github_subject"]
+SUBJECT = _production.removesuffix(":environment:production")
+if SUBJECT == _production or SUBJECT not in {
+    "repo:ilancooke@8453151/finbot-filings@1341430877",
+    "repo:ilancooke@8453151/finbot-discovery@1341430877",
+}:
+    raise ValueError("Unexpected production repository identity")
 
 
 class DeliveryAccessStack(Stack):

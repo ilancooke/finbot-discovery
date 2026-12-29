@@ -537,3 +537,56 @@ def test_approved_candidate_with_unknown_resource_blocks_before_stop(tmp_path, t
     with pytest.raises(Blocked, match='resource_migration_required'):
         deliver.apply(aws, identifier=IDENTIFIER, commit=COMMIT, candidate='v2', route='infrastructure', directory=tmp_path)
     assert not aws.ecs.trace and not aws.updates and not aws.writes
+
+
+@pytest.mark.parametrize("rollback", [True, False])
+def test_discovery_rechecks_historical_receipt_on_apply(tmp_path, trusted, monkeypatch, rollback):
+    from scripts import delivery_core as core
+    monkeypatch.setattr(core, "REPOSITORY", core.DISCOVERY)
+    monkeypatch.setattr(deliver, "REPOSITORY", core.DISCOVERY)
+    aws = FakeAWS(tmp_path)
+    source = COMMIT + "-99-1"
+    aws.receipt.update(release=source, digest=NEW if rollback else OLD,
+                       configuration_sha256=sha256(canonical(comparable(aws.before["baseline_task"]))))
+    aws.receipt["manifest"]["repository"] = core.FILINGS
+    monkeypatch.setattr(deliver, "source_changes", lambda *args: False)
+    monkeypatch.setenv("FILINGS_PRIVATE_CONFIG_JSON", "{}")
+    target = templates(OLD)
+    target["runtime"]["Resources"]["Alarm"]["Properties"]["Threshold"] = 20
+    monkeypatch.setattr(deliver, "synthesize", lambda *a, **kw: (target, archive(target)))
+    bundle, _ = deliver.prepare(aws, identifier=IDENTIFIER, commit=COMMIT, directory=tmp_path,
+                                rollback=source if rollback else None)
+    assert bundle["historical_release"] == source
+    assert bundle["manifest"]["repository"] == core.FILINGS
+    deliver.verify_candidate_manifest(aws, bundle)
+    forged = deepcopy(bundle)
+    forged["manifest"]["run_id"] = "999"
+    with pytest.raises(Blocked, match="wrong_retained_image"):
+        deliver.verify_candidate_manifest(aws, forged)
+    del bundle["historical_release"]
+    with pytest.raises(Blocked, match="invalid_release_id"):
+        deliver.verify_candidate_manifest(aws, bundle)
+
+
+def test_identity_switch_is_one_way_for_archive_only(monkeypatch):
+    from scripts import delivery_core as core
+    old = dict(image_manifest(), repository=core.FILINGS)
+    new = dict(old, repository=core.DISCOVERY)
+    monkeypatch.setattr(core, "REPOSITORY", core.FILINGS)
+    with pytest.raises(Blocked):
+        verify_image_manifest(new, retained=True)
+    monkeypatch.setattr(core, "REPOSITORY", core.DISCOVERY)
+    verify_image_manifest(new, commit=COMMIT)
+    verify_image_manifest(old, retained=True)
+    with pytest.raises(Blocked):
+        verify_image_manifest(old)
+    with pytest.raises(Blocked):
+        verify_image_manifest(old, retained=True, commit=COMMIT)
+    for repo in ("other/finbot-filings", "other/finbot-discovery", "ilancooke/other"):
+        with pytest.raises(Blocked):
+            verify_image_manifest(dict(old, repository=repo), retained=True)
+    seed = dict(old, artifact_origin="verified-deployed-seed", runtime_checks="reviewed_deployment_evidence",
+                tar_sha256=None, run_id=None, run_attempt=None, source_comparison_sha256="f"*64)
+    verify_image_manifest(seed, retained=True)
+    with pytest.raises(Blocked):
+        verify_image_manifest(seed)

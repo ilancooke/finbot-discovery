@@ -1,5 +1,11 @@
 # finbot SEC ingestion
 
+See the [repository rename procedure](docs/REPOSITORY_RENAME.md) for the offline
+trust comparison, historical image checks and cutover prerequisites.
+The administrator-only `scripts.repository_migration` utility prepares and
+verifies the transition, records the baseline, installs renewed authorization
+and supports recovery. Apply and recover require separate live approval.
+
 Automated delivery is installed and enabled. Push to main for routine application
 changes and watch GitHub Actions; supported infrastructure or operational changes
 receive a private plan and approval gate. Use the
