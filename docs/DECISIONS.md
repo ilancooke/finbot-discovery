@@ -113,7 +113,7 @@ protection, **not formal mutual exclusion**: control-plane task counts do not pr
 a STOPPING process has finished. The quiet period alone adds 2.5 minutes; detection,
 shutdown and provisioning add more. Durable recovery cannot restore timeliness.
 
-Revisit through [ARCH-001](BACKLOG.md#arch-001--recovery-delay) when active-window
+Revisit through ARCH-001 in the workspace roadmap when active-window
 delay is unacceptable, overlap is observed or strict global enforcement/multiple
 tasks become necessary. Compare verified handoff, fencing and centralized dispatch
 using realistic failure tests; a lease alone does not prevent stale dispatch.
@@ -141,7 +141,7 @@ Application is not a multi-row transaction; later valid refresh repairs interrup
 Revisit the pinned private seam on dependency upgrades and reconciliation only when
 new authoritative evidence supports a different rule. Successful collection does
 not prove source accuracy, all-company coverage or ongoing access permission.
-Yahoo access/reliability remains an operational follow-up in [BACKLOG](BACKLOG.md).
+Yahoo access/reliability remains an operational follow-up in the workspace root `ROADMAP.md`.
 
 <a id="adr-010"></a>
 ## ADR 010 — Service-managed encryption without project KMS integration
@@ -192,7 +192,7 @@ coverage does not guarantee recovery after arbitrarily long outages.
 
 This narrows broad acquisition from the POC/migration. Removing implicit history
 does not require building backfill first. Plan the operation when historical
-coverage is requested; see [DATA-003](BACKLOG.md#data-003--explicit-historical-backfill).
+coverage is requested; see DATA-003 in the workspace roadmap.
 
 <a id="adr-012"></a>
 ## ADR 012 — Select earnings releases and financial reports
@@ -232,7 +232,7 @@ filters older pending acquisition/publication. Historical published objects/even
 are not retracted, and terminal/dead-letter facts are neither deleted nor redriven.
 Pre-filter images cannot safely read skip checkpoints and are unsuitable rollback
 targets. Live selection of a newly eligible filing remained unobserved in the
-last recorded startup inspection; see [OPS-002](BACKLOG.md#ops-002--observe-live-selection-and-daily-calendar-operation).
+last recorded startup inspection; see OPS-002 in the workspace roadmap.
 
 The current `earnings-acquisition-v2` revision refines attachment routing within
 this same scope. Descriptive same-package links cover nonstandard exhibit-table
@@ -448,7 +448,6 @@ before activating the compatible application image; see DEPLOYMENT.
 
 No resources were deployed or deleted by implementing this local change.
 
-
 <a id="adr-021"></a>
 ## ADR 021 — Keep discovery latency informational during research operation
 
@@ -464,7 +463,6 @@ restarting ingestion. CDK now makes that alarm opt-in; its next normal reviewed
 infrastructure deployment reconciles the removed resource in CloudFormation.
 Revisit and explicitly enable it when the service has a production latency target;
 review whether the threshold and acceptance-based measurement fit that commitment.
-
 
 <a id="adr-022"></a>
 ## ADR 022 — Count Yahoo ticker groups separately from calendar event rows
@@ -492,7 +490,6 @@ collection is applied. Do not rewrite health checkpoints or force alarms to OK.
 Revisit the ticker-group assumption if provider evidence changes; unknown or
 inconsistent layouts must continue to fail explicitly.
 
-
 <a id="adr-023"></a>
 ## ADR 023 — Recover wrapped 6-K titles and inspect generic release attachments
 
@@ -519,7 +516,6 @@ and queue enumeration. Interrupted execution resumes using the same manifest;
 other unresolved/completed/terminal work is outside scope. Production execution
 and activation are separate from implementing this local change.
 
-
 <a id="adr-024"></a>
 ## ADR 024 — Keep ticker request details in logs rather than metric dimensions
 
@@ -544,7 +540,6 @@ is needed. Historical ticker metric points remain queryable; new image activatio
 ends their emission, and subsequent hours without points incur no custom metric
 charge. Rollback to the previous emission code resumes those charges. Revisit only
 if a measured operational need justifies budgeted ticker-specific metric series.
-
 
 <a id="adr-025"></a>
 ## ADR 025 — Push main to validate and deploy with automated singleton handoff
@@ -584,7 +579,6 @@ incompatible configuration/schema migrations and recovery operations retain thei
 separate maintenance runbooks. Applying saved GitHub settings is a one-time rollout
 step, separate from committing this code; no AWS infrastructure change is needed.
 
-
 <a id="adr-026"></a>
 ## ADR 026 — Exclude optional complete-submission archives from enumeration
 
@@ -605,7 +599,6 @@ No archive download/extraction path, new resources, selection-policy migration o
 automatic checkpoint reopening is introduced. Use the normal application release
 and separately reviewed failed-work retry/acknowledgment procedure. Revisit if a
 future archival or acquisition requirement explicitly needs submission bundles.
-
 
 ## ADR 027 — Acquire all 6-K content for downstream interpretation
 
@@ -670,7 +663,7 @@ and singleton handoff rather than add a cross-package infrastructure orchestrato
 `ci.yml` calls `infra.yml` only after successful main validation and both delivery
 flags. Both flags are enabled after the separately authorized Phase 4 migration
 and actual restricted-role qualification. Installation evidence and immutable
-authorization are recorded in [CICD_DELIVERY](CICD_DELIVERY.md).
+authorization are recorded in [CICD_DELIVERY](https://github.com/ilancooke/finbot-discovery/blob/1960becf85c68fa8eaf1160267e4dcb0c3ae0add/docs/CICD_DELIVERY.md).
 
 Use one concurrency group through publishing, private planning, approval, apply and
 rollback. Publish exactly the tested image, prove its config ID/digest, resolve the
@@ -678,7 +671,7 @@ baseline output from CloudFormation and synthesize once with explicit protected
 private settings. Infrastructure-only releases retain the verified active image;
 mixed releases bind the compatible tested image into one reviewed assembly. Actual
 resource changes determine the route. The completed Step 6
-[policy cutover](CICD_POLICY_TRANSITION.md) removed path-based review hints and the
+[policy cutover](https://github.com/ilancooke/finbot-discovery/blob/1960becf85c68fa8eaf1160267e4dcb0c3ae0add/docs/CICD_POLICY_TRANSITION.md) removed path-based review hints and the
 three App rules. The owner merging main is the
 workflow trust boundary; scoped execution and actual-target validation remain.
 Docs/no-op changes do not restart. Unknown/unsupported migrations fail before stop.

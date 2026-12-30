@@ -169,24 +169,15 @@ not automatically republished simply because this release starts.
 
 The optional `discovered_at` is timing metadata outside the snapshot hash; schema
 version 1.0 and snapshot identity stay unchanged. Consumers with strict field
-validation must accept it before this producer sends it. Release notifications
-first, earnings second, and filings last, using each package's existing release
-workflow. Existing saved FilingReady events are never enriched, reopened or
-republished. No historical replay, extraction rerun, notification resend, state
-migration, new AWS resource or permission is needed. Phase-0 inspection verified
-this addition already deployed; Phase 4 preserved it. The consumer-first sequence
-above records the original rollout order, not an outstanding activation step.
+validation must accept it. Preserve saved events exactly as originally published.
+Never infer discovery time from filing acceptance.
 
 The complete UTF-8 notification is bounded to 256 KiB before saving/publishing;
 DynamoDB records retain the existing 400-KB validation. A manifest that exceeds a
 bound fails explicitly; it is never truncated or split into file notifications.
 
-Update/restart the dashboard reader before releasing this ingestion version.
-Use normal offline tests, hosted-CI ARM64 AWS image checks and application delivery.
-The topic rename requires state/runtime CDK deployment as described in
-[DEPLOYMENT](DEPLOYMENT.md#filingready-rollout). The old topic and export remain
-during cutover; subscriptions do not move automatically. No data reset, cutoff
-change, provider call or historical backfill is required. Older images that cannot
+The previous topic and export remain for compatibility. Subscriptions do not
+move automatically. Older images that cannot
 read filing PUBLISH work and the new checkpoints are incompatible rollback targets.
 Downstream subscribers select
 `event_type=filing.ready` from the JSON message body; the producer does not add

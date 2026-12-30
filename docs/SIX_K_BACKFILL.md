@@ -1,18 +1,9 @@
 # Complete 6-K acquisition and explicit backfill
 
 The v4 producer admits new 6-K/6-K/A filings without earnings-topic routing.
-Deploy earnings configuration `eps-openai-luna-v7-v3` first (32 HTML documents,
-1,000,000 locally estimated tokens), then the v4 filings release. Model, prompt,
-preparation format and event contracts remain unchanged; notification compatibility
-does not require a release. Unsupported/oversized snapshots still fail visibly.
 
-The installed coordinator now deploys routine main pushes automatically after CI.
-Phase-0 inventory verified v4 producer/source parity and earnings configuration;
-Phase 4 preserved that baseline. The consumer-first ordering above remains
-historical rollout guidance, not another release authorization. Historical v3
-blocked rows stay blocked;
-old admitted/frozen work retains its original membership. V4 broad acquisition
-cannot satisfy the scheduler's expected-earnings match.
+Historical v3 blocked rows stay blocked. Existing frozen work keeps its membership.
+Broad 6-K acquisition cannot satisfy the expected-earnings match.
 
 ## Backfill scope and prerequisites
 

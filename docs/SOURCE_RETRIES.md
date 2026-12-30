@@ -1,10 +1,6 @@
 # Deferred SEC source retries
 
-Phase-0 inventory verified deployed source parity and enabled source retries.
-Phase-3 delivery preserves that state and requires compatible checkpoint readers.
-The original December 26 preparation/rollout evidence below remains historical;
-do not repeat initial activation or reopen terminal work as part of CI/CD changes.
-This behavior belongs entirely to finbot-discovery; event contracts are unchanged.
+Preserve enabled retries and compatible checkpoint readers. Older binaries that ignore retry maps are unsafe rollback targets.
 
 ## Policy and scheduling
 
@@ -125,55 +121,3 @@ periods/evaluation and recovery-pass delay apply; sparse missing data is
 nonbreaching. These gauges are pending-index observations, not an atomic global
 inventory; repeated passes handle delayed index entries. Existing runtime-health,
 SEC-error and terminal/failed-work alarms remain applicable.
-
-## Original release and rollback procedure (historical)
-
-Current ordinary delivery and retained-release rollback follow
-[CICD_DELIVERY](CICD_DELIVERY.md) and [DEPLOYMENT](DEPLOYMENT.md). Older binaries
-that ignore source-retry maps remain blocked. The original feature rollout follows.
-
-1. Review local application/CDK changes and run the documented native checks,
-   independent infrastructure tests and credential-free strict synthesis.
-2. Before application delivery, separately authorize infrastructure reconciliation
-   with `source_retry_enabled=false`, the two age alarms and reviewed action
-   routing. Confirm the effective task-definition/baseline environment contains
-   `INGESTION_SOURCE_RETRY_ENABLED=false`; an old task definition without that
-   override would use the native true default after an application-only release.
-   Use the existing controlled handoff and preserve the service's intended state.
-3. Release through hosted CI, including the production ARM64 image validation and
-   existing singleton STOPPED/quiet-period handoff. Verify the compatible running
-   revision and disabled new-episode flag. A push to main can deploy; do not use a
-   push as an incidental validation step.
-4. Separately review/authorize `source_retry_enabled=true`, ensure the activation
-   applies to the effective running revision/release baseline, and verify the
-   controlled handoff. Observe pending-age/zero metrics and real traffic without
-   fabricating missing source data or forcing downstream notifications.
-5. To stop admitting new episodes, use the compatible revision with the flag false;
-   active episodes still honor their persisted schedules. Keep alarm coverage.
-   For an older-binary rollback, stop the service and prepare a separately reviewed
-   compatibility/reconciliation plan for all retry metadata before execution.
-
-Infrastructure deployment, runtime changes, live SEC/provider calls and any
-operator retry/acknowledgment require their normal explicit authorization. Local
-tests must use fake clocks, isolated records and mocked network clients.
-
-## Local verification — 2026-12-26
-
-- `.venv/bin/python -m pytest -q`: 1,199 passed; nine hosted image checks skipped.
-- `infra/cdk/.venv/bin/python -m pytest -q infra/cdk/tests`: 52 passed.
-- `.venv/bin/python -m compileall -q src tests scripts infra/cdk`: passed.
-- `.venv/bin/python -m build`: isolated sdist/wheel build passed.
-- `JSII_RUNTIME_PACKAGE_CACHE=/private/tmp/finbot-jsii npm run synth -- --no-lookups --output /private/tmp/finbot-source-retries-synth-20261226`:
-  strict fixture synthesis passed. The runtime template has twelve alarms,
-  900/3600-second source-wait thresholds and an explicit false activation flag.
-- `git diff --check`: passed.
-
-Coverage includes delayed 404 recovery, restart reservations, lost acknowledgments,
-duplicate dispatch, stale index hydration, completion/selection races, deadline
-expiry without a fabricated HTTP attempt, partial package bytes, operator recovery,
-and a 50-filing deferred backlog alongside fresh acquisition. Existing native
-capacity/rate-limit tests also passed. These are offline tests, not measured live
-SEC availability or a production latency guarantee. Hosted ARM64 image validation
-and production rollout were pending at that local checkpoint. Subsequent Phase-0
-inspection verified the feature deployed/enabled; Phase 4 preserved the settings.
-See [current delivery status](CICD_DELIVERY.md).

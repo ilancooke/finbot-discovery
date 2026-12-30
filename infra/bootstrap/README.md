@@ -39,8 +39,8 @@ execution policy below is retained for deployment and is not an application key 
 ## Review and deploy
 
 Bootstrap and application deployment are complete for the initial production
-environment. See [DEPLOYMENT.md](../../docs/DEPLOYMENT.md#last-recorded-verification)
-for the dated verification summary and current operator procedures.
+environment. See [DEPLOYMENT.md](https://github.com/ilancooke/finbot-discovery/blob/1960becf85c68fa8eaf1160267e4dcb0c3ae0add/docs/DEPLOYMENT.md#last-recorded-verification)
+for the dated verification summary. Use the [current runbook](../../docs/DEPLOYMENT.md) for operations.
 
 Run commands from the repository root. Install the locked CLI with
 `npm ci --ignore-scripts --no-audit --no-fund` if necessary. Review the saved template,

@@ -1,32 +1,10 @@
-> **Discovery delivery is enabled.** See [cutover evidence](CICD_DELIVERY.md)
-> and the [operator procedure](REPOSITORY_RENAME.md) for migration history.
->
-> Pre-rename delivery status (2026-12-27): Phase 4 installation, migration and actual
-> restricted-role qualification passed; automatic application delivery is enabled.
-> Push main and watch Actions. Supported infrastructure changes require owner
-> approval. Owner-reviewed-main delivery is installed; tooling filenames do not add
-> another approval. See [the Step 6 evidence/recovery guide](CICD_POLICY_TRANSITION.md).
-> Original settings
-> and enabled source retries are preserved. Earlier prepared-feature procedures
-> below are historical rollout context. See [CICD_DELIVERY](CICD_DELIVERY.md).
+# Deployment and recovery
 
-# Deployment and recovery runbook
-
-See the [repository rename procedure](REPOSITORY_RENAME.md) for the offline
-trust comparison, historical image checks and cutover prerequisites.
-The administrator-only `scripts.repository_migration` utility prepares and
-verifies the transition, records the baseline, installs renewed authorization
-and supports recovery. Apply and recover require separate live approval.
-
-The co-registrant/Exhibit 99 source is in the verified phase-0 baseline. Its original
-consumer-first release order was notifications provenance compatibility, earnings v7
-with issuer attribution/source validation, then this producer. Preserve current universe, cutoffs, queues and checkpoints.
-Validate release CI and the deployed revision before previewing a fresh failed-work
-plan. Do not execute an older recovery plan after a release changes source decisions.
-A parser deployment does not reopen terminal filings or delete failed-work reports.
-Combined filings should proceed through automatic target-company extraction and
-source validation; inspect recovered outcomes before expanding retries.
-
+Use [routine delivery](#github-application-delivery-and-activation) for main pushes,
+[recovery](#exceptional-infrastructure-migrations-and-release-recovery) for a
+failed handoff and [release retry](#release-retry-and-evidence-repair) for
+receipt repair. The installed schema-3 authorization links the discovery identity
+and fresh qualification to the original schema-2 proof. Retain both generations.
 
 Use [README](../README.md) for local commands/settings,
 [ARCHITECTURE](ARCHITECTURE.md) for durable contracts and
@@ -60,297 +38,152 @@ application artifact storage/ECR. Baseline and application revisions have differ
 owners. Delivery reads the current CloudFormation baseline output every time; no
 GitHub baseline variable is used.
 
-## FilingReady rollout
+## GitHub application delivery and activation
 
-### Discovery timestamp addition (prepared)
+Owner review before merging to main covers deployment tooling as well as application
+code. Supported infrastructure changes require a separate owner review of the private
+plan. Unsupported changes block. Both
+`FINBOT_DELIVERY_ENABLED` and `FILINGS_DELIVERY_V2_ENABLED` are true. Either switch alone can block new coordinator work. Neither flag stops ingestion or cancels
+an active handoff. Fresh setup payloads default off and are not routine inputs.
 
-Release notifications compatibility/formatting first, earnings passthrough second,
-and this producer last. The optional `discovered_at` carries the first canonical
-filing observation and does not change snapshot hashing. Follow the
-[contract rollout](FILING_READY.md#discovery-timestamp-addition). Preserve current
-consumption, cutoffs, histories and immutable saved payloads. No historical replay,
-reprocessing, email resend, new permissions or resource changes are required.
-Use hosted CI for the production image checks/release; deployment still requires
-separate explicit cloud authorization.
+For routine delivery, push a change to main and watch `CI`.
 
-### Raster encoding compatibility update (2026-12-05)
+1. Credential-free application/CDK/workflow checks build and exercise one ARM64 image.
+2. `infra.yml`, the only production coordinator, transfers that exact run/attempt's
+   tar, verifies its checksum and image ID, and resolves its immutable ECR digest.
+3. Protected planning discovers `BaselineTaskDefinitionArn` from the runtime stack,
+   verifies drift and the retained baseline, and synthesizes a private assembly.
+4. Image-only changes use the existing scoped application role once effective
+   access has been proven. Supported infrastructure,
+   operational or mixed changes show a safe summary and wait for approval in
+   `production-infrastructure`. Tooling filenames alone do not require approval;
+   actual unknown/unsupported targets block before interruption. Documentation-only
+   changes with no intended runtime difference do not restart the worker.
+5. The pipeline rechecks the exact candidate, main, access and deployed state.
+   It deploys, verifies identity/health/intended count, and archives a success receipt.
 
-First release the notifications schema accepting preparation v1/v2, then deploy
-the earnings worker (now in `finbot-evidence`) with configuration `eps-openai-luna-v6-v2` before releasing
-the ingestion validator that accepts supported raster bytes under mismatched
-image filenames/headers. The old consumer rejects these otherwise-valid images.
-Keep original source metadata and objects; no storage/schema migration is needed.
+One concurrency group covers publishing, planning, approval, application,
+state/runtime updates and rollback. Active handoffs are not cancelled. A newer
+main commit invalidates an ordinary pending approval; there is no silent replan.
+After a handoff starts, finish or recover it even if main advances.
 
-The validator change prevents new format-mismatch failures. It does not clear
-existing terminal `ACQUIRE` checkpoints. Review those exact records and preserve
-their failure evidence before a separate targeted recovery. Blind SQS redrive
-does not reset terminal state. The supporting-image helper below repairs prior
-membership omissions; it is not a reset tool for these terminal failures.
-Do not purge the failed-work queue or reset the discovery cutoff. Validate a
-recovered complete filing through readiness, extraction and notification before
-expanding recovery. Enumeration/link failures are outside this repair.
+For infrastructure work, the pipeline captures the prior revision/count/image and
+configuration, proves every observed task STOPPED, applies state then runtime with
+an explicit constrained CloudFormation executor, rediscovers the baseline output,
+settles the reviewed revision at zero and separately restores the captured count.
+An intentionally paused service stays paused. Application changes reuse the existing
+`release.py` stop/wait/start and bounded restoration. No image is rebuilt after review.
 
-### Original FilingReady rollout (historical manual procedure)
+Use GitHub Actions **Production delivery → Run workflow** with a successful
+current-main CI run to retry an intermediate release. The latest validation attempt
+must have passed; a failure later in delivery does not invalidate that tested build.
+Image artifacts expire after 14 days. Rebuild current main if an intermediate artifact
+has expired; never substitute another run or an unverified image.
 
-ADRs 019–020 replace per-document events with `filing.ready` / `1.0` on the new
-`finbot-prod-filing-ready` SNS topic. This release changes application configuration
-and state/runtime infrastructure. Use the following order; do not deploy the new
-application to an active old baseline or activate the old application with the new
-baseline's `FILING_READY_TOPIC_ARN` setting.
+Use **Roll back application → Run workflow** and enter a retained successful
+release ID to roll back. Current tooling selects its retained compatible ECR digest,
+preserves current infrastructure/settings/count and uses the same coordinator.
+Rollback does not depend on the old CI tar. Current configuration and checkpoint
+compatibility must match; old pre-filter, pre-FilingReady or pre-source-retry images
+are excluded. Do not select a raw digest or rerun obsolete workflow code.
 
-1. Pause delivery (`FINBOT_DELIVERY_ENABLED=false`), verify no release is running,
-   and update/restart the dashboard with the reserved `__filing_ready__/` record
-   filter. Stop ingestion and wait for every observed service task to be STOPPED.
-2. Commit/review the changes and require successful main CI, including rebuilt
-   ARM64 lifecycle checks. While ingestion remains stopped, enable delivery and
-   manually stage with `activate=false`. Inspect the reviewed run and record its
-   new image digest; disable delivery again after staging. A stopped task can
-   carry the old baseline temporarily, but must not be started with it.
-3. Save that compatible image digest in `infra/cdk/config.prod.json`. Select both
-   public/private inputs as described below. Synthesize and review both stack
-   diffs. The state change should add `FilingReady` and its HTTPS-only policy;
-   existing resources and exports, including the old topic/export, stay intact.
-   The runtime changes the task SNS publish grant and environment to the new topic
-   and stays at desired count zero.
-4. Deploy the reviewed state stack first, then the runtime stack, using the manual
-   CDK procedures. Read the new state `FilingTopicArn` output and verify the stopped
-   baseline uses it in `FILING_READY_TOPIC_ARN` with a publish grant only to that
-   topic. Update the saved GitHub `BaselineTaskDefinitionArn` variable from the new
-   runtime output and reapply the environment variables.
-5. Restore delivery and explicitly activate the reviewed image through the normal
-   application workflow. Verify actual revision/digest, new topic ARN, task health,
-   calendar state and SEC progress. Verify a new selected filing has one complete
-   stored manifest, saved event/ready time and publication checkpoints. Repeated
-   delivery retains the same logical payload and snapshot identity.
+The pipeline never activates a stopped service. Initial activation requires separate
+readiness approval and an explicitly authorized operator operation. Keep
+`activation_approved` in protected bindings at the already reviewed value; setting
+it true permits replacing an active worker, not starting a paused one. The direct
+`release.py` operator interface remains available only for separately reviewed
+activation/emergency recovery. Normal delivery does not use its legacy `--github`
+wrapper or the old copied baseline variable.
 
-`ARTIFACT_READY_TOPIC_ARN` is no longer an accepted application setting. Consumers
-must subscribe to `FilingTopicArn` and deduplicate by `(filing_id, snapshot_id)`.
-Subscriptions on the old topic do not transfer to the new topic. Confirm existing
-subscriptions before retiring anything; earnings should bind to the new topic.
+Health verification reads metadata and exact task/container digest/HEALTHY status.
+It does not fetch SEC/Yahoo data, inspect business records, replay filings, send
+messages, run the finite cloud diagnostic or prove downstream delivery/financial
+accuracy. Normal enabled ingestion resumes under the existing service authorization.
+The handoff still incurs downtime and the 150-second SEC startup quiet period;
+ECS API observations do not provide formal distributed exclusion. Forced runner
+termination can prevent cleanup, so preserve and inspect the private checkpoints.
 
-The old topic retains its `ArtifactReady` construct/logical ID, physical name,
-HTTPS policy and `ArtifactTopicArn` state output. The runtime's
-`LegacyArtifactTopicArn` output deliberately preserves its strong import/export so
-state can deploy first without an export-in-use failure. It grants no legacy
-publish permission and is not an application setting. Retirement of the old topic,
-subscriptions and cross-stack reference requires a separately reviewed migration;
-this release does not delete them. Do not change/remove the legacy export during
-this cutover. See ADR 020.
+## Exceptional infrastructure migrations and release recovery
 
-File publication checkpoints mean inclusion in an acknowledged filing event.
-Keep a rollback image compatible with filing PUBLISH work, new checkpoints and
-`FILING_READY_TOPIC_ARN`; do not restore an older image blindly. No data reset,
-cutoff adjustment, company reseed or historical notification replay is needed.
-See [FILING_READY](FILING_READY.md) for exact event contracts and limits.
+Routine supported infrastructure updates use the approved pipeline above. New or
+replaced state/network/access resources, changed exports, subscriptions, cutoffs,
+source-retry activation, destructive/schema changes and runtime upgrades remain
+separate reviewed migrations. Unsupported changes are blocked before stopping ECS.
+Do not bypass a blocked plan by changing private settings or selecting an old image.
 
-## Supporting image recovery
+Before authorized manual maintenance, pause both delivery paths, drain active jobs
+and obsolete approval-waiting runs, then capture the current revision/count/digest.
+Use the existing quiescence helper to prove every observed task STOPPED. Review the
+current stack outputs and compatible image/configuration; a historical ARN is not a
+fallback. Direct CDK/operator commands in the provisioning and recovery references
+are exceptional procedures, not routine deployment steps. Never reapply a saved
+old complete stack to roll back application code.
 
-The supporting-images v1 release keeps filing admission and FilingReady 1.0
-unchanged, but image-bearing snapshots require compatible consumers. This
-cloud operation was completed on 2026-10-21; local review-bundle replacement is
-tracked separately. The helper is intentionally scoped to ASML
-`0001628280-26-065813`, BAC `0000070858-26-000481`, UNH
-`0000731766-26-000255`, and CMC `0000022444-26-000065`.
+| Result | Recovery |
+| --- | --- |
+| `verified_running` / `verified_paused` | Exact digest and intended count verified; retained receipt written last |
+| `failed_restored` | Previous application restored only after compatibility proof; release remains failed |
+| `failed_paused` | Partial infrastructure/configuration cannot be proven compatible; keep paused and review private checkpoint |
+| `failed_pause_unverified` / `failed_restore_unverified` / missing checkpoint | Pause delivery, prove STOPPED, inspect exact resources and events; restore only after explicit compatibility review |
+| stale/changed baseline or access | Prepare a fresh current-main plan; previous approval cannot authorize it |
+| runtime changed but no completion receipt | Inspect exact state and adopt a new verified baseline through the separately administered seed process |
 
-1. Review/commit the changes in finbot-discovery, finbot-evidence and
-   finbot-filing-evals. Pass each repository's checks. Rebuild and validate ingestion
-   through its hosted-CI AWS Fargate image pipeline. Build the earnings Lambda asset with
-   its pinned Linux Pillow wheel. Deploy/update compatible downstream consumers
-   before allowing image-bearing events; preserve the current disabled queue
-   setting unless separately activating that service.
-2. Pause automatic ingestion delivery (`FINBOT_DELIVERY_ENABLED=false`) and
-   any active earnings consumption. Stop ingestion and wait for every service
-   task to reach STOPPED. Record the current task definition/digest. Stage the
-   compatible ingestion release at desired count zero using the normal delivery
-   procedure; `activate=false` preserves zero only if the service is already
-   stopped. Do not change the SEC cutoff, reset tables or delete raw objects.
-3. From this repository, prepare a new read-only preview. The private config
-   supplies account/contact; normal profile credentials stay outside output:
+Each mutation is preceded by an owner-only local checkpoint and immutable private
+archive checkpoint. Raw exceptions, production assemblies and configuration remain
+private, including failures; public output contains fixed reasons and a diagnostic ID.
+The coordinator does not reverse a successful state change, delete evidence or launch
+an old image after unverified quiescence. A failed CloudFormation operation may have
+rolled back normally; recovery still verifies its resulting resources. Terminal or
+unknown stack states remain paused. API polls and restoration have finite deadlines;
+normal workflow timeouts and forced runner loss remain recovery limitations.
 
-   ```bash
-   .venv/bin/python scripts/recover_supporting_images.py --profile default --manifest /private/tmp/finbot-supporting-images-review.json
-   ```
+Do not reset checkpoints, delete raw objects, purge queues or resend notifications
+to repair a deployment. Existing targeted recovery runbooks retain their own explicit
+operation scopes. Historical application workflow instructions are preserved in
+[DELIVERY_HISTORY](https://github.com/ilancooke/finbot-discovery/blob/1960becf85c68fa8eaf1160267e4dcb0c3ae0add/docs/DELIVERY_HISTORY.md); their old dispatch inputs are retired.
 
-   This verifies the account, stopped service and pinned task, reads strong
-   canonical records and fresh SEC package metadata/routing evidence, and reads
-   original HTML from its canonical S3 objects. It downloads no image files and
-   performs no cloud writes. Inspect `image_count`, every proposed image ID,
-   `stored_html_sha256`, original membership, and original snapshot state in the
-   manifest. Expect 12 ASML, 19 BAC, 16 UNH page images plus CMC content graphics;
-   the actual fresh source-backed preview is authoritative. Existing image rows,
-   unrelated document omissions, pending unpublished snapshots or conflicting
-   state are refused rather than adopted. Preserve this exact manifest.
-   Legacy completed ASML/BAC/UNH parents may lack explicit selected membership.
-   The helper reconstructs it in the preview only when the current document
-   selection matches the original enumeration count and every original child is
-   durably stored and published. Execution commits that verified selection plus
-   images while preserving the first enumeration facts; preview makes no repairs.
-4. When the preview is approved and the service is still stopped, apply that
-   same manifest:
+## Release retry and evidence repair
 
-   ```bash
-   .venv/bin/python scripts/recover_supporting_images.py --profile default --manifest /private/tmp/finbot-supporting-images-review.json --execute
-   ```
+Use **Re-run failed jobs** for a temporary failure. The original build and
+prepared plan keep their own IDs. For a fresh plan, open
+**Actions → Production delivery → Run workflow** (`infra.yml`) on main.
+Supply only `ci_run` from the current main push. If the latest actual validation failed or its artifact
+expired, rerun all CI jobs on current main. A changed plan needs fresh review.
 
-   The helper revalidates source hashes, directory membership, canonical rows and
-   deployment before writing. It conditionally creates only the reviewed image
-   children/SELECT checkpoints, then commits complete filing membership before
-   restart. Original HTML, prior immutable event rows and first enumeration
-   counts/times are unchanged. Interrupted execution can resume with the same
-   manifest while stopped; do not delete partial records or regenerate a plan
-   to bypass an error. If any verification fails, keep ingestion stopped.
-5. Confirm the returned queued image IDs match the reviewed manifest. Restore
-   delivery and explicitly activate the compatible digest. Normal ingestion
-   acquires the images through the shared SEC limiter and immutable storage
-   path. Verify all required images are stored, new complete snapshot IDs are
-   published, prior snapshots survive, and no image is terminal/dead-lettered.
-   A failed required image must block that filing's new readiness notification.
-6. Update the local golden bundle in a separately staged copy from those new
-   stored snapshots, including image bytes, source manifests/document inventory
-   and integrity. Preserve human label edits/notes and the original bundle;
-   do not append loose images, hand-edit snapshot hashes or reuse old integrity.
-   This cloud helper intentionally does not migrate a golden bundle. Validate
-   the refreshed copy with the review package before replacing the canonical
-   bundle, rebuild the catalog, restart Streamlit and inspect ASML/BAC/UNH page
-   tables. Until that refresh, the old local bundle will still lack images.
+When AWS completes a rollback and the prior configuration, permissions and
+health still match the receipt, push the correction normally. If AWS completed
+the intended deployment but the archive write failed, retry the failed job.
+For reviewed repair, use the same workflow with only `recover_release` set to
+the original **plan release ID**. Inspect the preview and private
+`candidates/<id>/changes.diff`, then approve the infrastructure job. It can
+complete evidence for an exact, previously started deployment without updating
+the runtime. Wrong settings, changed permissions, unknown releases or uncertain
+health require investigation. Never use repair to adopt unexplained changes.
 
-Do not roll back to an image-unaware consumer once image-bearing snapshots are
-published. The earnings adapter uses separate image count/byte limits, a new
-prompt/config version, and review-required visual evidence; collecting images
-does not certify extracted values or automatically confirm human labels.
+Rollback remains a separate action for restoring compatible retained code.
 
-Recovery verification (2026-10-21): revision 31 acquired all 50 reviewed JPEGs
-(ASML 12, BAC 19, UNH 16, CMC 3). Every S3 object matched its stored size, content
-type and source provenance. Four complete snapshots were published, containing
-15/21/18/4 artifacts respectively. All eight original document records and first
-enumeration facts were unchanged; CMC's previous published snapshot was retained.
-Automatic application delivery was restored afterward. The stopped-service helper
-was updated locally to support the three legacy parents without explicit membership,
-using original enumeration counts and stored/published child checks.
+## Release controls
 
-Local validation (2026-10-21): 933 package tests passed, nine opt-in container
-tests skipped in the normal suite and all nine passed explicitly against the
-rebuilt ARM64 image. Wheel, compileall, dependency and whitespace checks passed.
-Recovery tests exercised preview invariance, changed-source/task/manifest refusal,
-lost-create-acknowledgment resume, preserved first enumeration facts and normal
-worker publication without repeating stored-source downloads. Read-only scanning
-of the current local bundle selected 12/19/16 ASML/BAC/UNH page images and three
-CMC content graphics. This is not a fresh SEC/S3 recovery preview. No recovery,
-deployment, paid inference, shared-data write or cloud resource mutation ran.
+The seed creates a versioned `current.json` pointing to its verified receipt.
+Planning reads the pointer and checks the receipt checksum and live signature
+without listing historical releases. Only deployment roles can advance this
+key with the previously observed ETag and `If-Match`. The planner cannot.
+Immutable objects keep conditional creation, encryption and retention.
+An intent binds the candidate version and prior pointer before mutation.
+The verified receipt closes the evidence bundle before the pointer advances.
+A retry accepts existing evidence only when its bytes match.
 
-## SEC request metric cost reduction
-
-ADR 024 uses normal application delivery with no CDK, alarm or environment changes.
-Rebuild and validate the image before delivery. After activation, verify new
-`SecRequests` EMF records contain only Service/Environment and optional CallType
-dimensions, and `Event=sec_request_breakdown` ticker/type logs contain no `_aws`.
-Verify the four call-type counts and detail-log counts each sum to the total over
-the same completed flush interval. Use the [README queries](../README.md#sec-request-breakdowns-in-cloudwatch)
-to avoid summing duplicate views.
-
-Old ticker metrics can remain listed after deployment; inspect timestamps rather
-than treating their presence as continued billing. They must receive no new points
-from the new runtime. Charges stop in hours without emissions; confirm the decline
-in Cost Explorer after billing catches up. Reverting to an older image restores
-ticker metric emission and cost. Historical metrics and log records need no deletion.
-
-## Earnings matching policy updates
-
-The ten-minute post-match frequent-polling extension also uses normal application
-delivery, with no CDK, alarm, environment or data-schema changes. It derives its
-deadline from the existing durable `satisfied_at` timestamp. Restarts resume only
-the remainder; matches older than ten minutes stay on safety polling unless an
-unsatisfied expectation requires active polling. `ActiveCompanies` includes
-companies in this follow-up period. Calendar matches remain visible immediately;
-follow-up does not wait for document storage or notification publication.
-
-The `earnings-satisfaction-v2` application change requires no CDK deployment,
-environment changes, table migration or acquisition reset. Update/restart
-`finbot-dashboard` with the v1/v2 checkpoint reader before releasing the ingestion
-image through normal CI/application delivery. V1 checkpoints remain valid.
-
-After release, normal SEC polls reevaluate existing filings for loaded calendar
-expectations. Early same-date qualifying filings can acquire v2 satisfaction
-checkpoints without downloading or publishing their documents again. Verify the
-previously unlinked expectations in the dashboard after a poll and **Refresh**:
-the calendar should show **Filing found** alongside existing download totals.
-Missing/ambiguous SEC Item 2.02 evidence or overlapping expectations still prevent
-a match. Dates outside the loaded calendar lookback are not historical backfilled.
-
-Once v2 checkpoints exist, an older ingestion image that only understands v1 is
-not a compatible rollback target. Preserve both readers in any rollback build;
-do not delete satisfaction records to make an older image start.
-
-## Earnings-only 6-K rollout
-
-ADR 018 uses normal application delivery with no CDK, IAM, table/index or event
-schema changes. Rebuild/test the ARM64 image. Update/restart `finbot-dashboard`
-with its v3 matching reader before ingestion delivery. Keep the fixed cutoff;
-normal recent-submissions discovery can acquire newly supported 6-Ks on/after it.
-Do not reset data or traverse history as part of this release.
-
-New selection writes use `earnings-acquisition-v3`; domestic routing is unchanged.
-Affirmative v1/v2 pending work may upgrade. Existing exclusions/unresolved work,
-completed enumeration timestamps/counts, bytes, publications and terminal facts
-remain guarded. An original 6-K becomes calendar-match eligible only after its
-completed `SELECT` / `earnings_6_k` parent checkpoint. The next normal poll can
-create an `earnings-satisfaction-v3` match using the existing New York day bounds,
-without document redownload/republication. Amendments do not satisfy expectations.
-
-Verify selected release/statement artifacts and minimal parent/child checkpoints,
-no acquisitions for known meeting/future-announcement filings, visible unresolved
-routing, and dashboard calendar links after a poll/Refresh. This is a conservative
-selector; opaque labels/images can remain uncovered. Keep v1/v2/v3 matching and
-6-K form support in any rollback image; do not delete state to run an older image.
-
-The four-attachment operator helper also accepts the reviewed v3 selector because
-8-K routing is unchanged. Its fixed targets/stopped-service checks remain. Its
-manifest pins the policy and task/image: an existing v2 manifest must be resumed
-with its compatible original helper/image, not rewritten or bypassed with a new
-preview after partial execution.
-
-### October 15 ERIC/TSM unresolved-parent recovery
-
-ADR 023 uses normal application delivery, with no infrastructure/schema changes.
-Merging/deploying the selector does not reopen existing UNRESOLVED parents.
-The separate operator helper is scoped to ERIC `0001628280-26-065962` and TSM
-`0001046179-26-000726`. Expected membership is the ERIC cover
-`a2610156-kq326.htm` plus `a2026q3forfiling.htm`, and the TSM cover
-`tsm-20261015x6k.htm` plus `a3q26e_withguidancexfinal.htm`. TSM's presentation is
-excluded. The other six reviewed non-earnings holds are outside this operation.
-
-Deploy the tested image first. For explicitly authorized recovery, pause delivery,
-stop ingestion and prove every observed task STOPPED using the existing handoff
-procedure. Keep that fixed task definition/image installed while generating and
-executing the preview. From the repo root, using the matching reviewed checkout:
-
-```bash
-# Read-only AWS/SEC inspection; creates a NEW local manifest:
-.venv/bin/python -m scripts.recover_unresolved_6k --profile default \
-  --manifest /private/tmp/finbot-eric-tsm-recovery-NEW.json
-# After reviewing the two parents, exact filenames, fingerprints and changes:
-.venv/bin/python -m scripts.recover_unresolved_6k --profile default \
-  --manifest /private/tmp/finbot-eric-tsm-recovery-NEW.json --execute
-```
-
-The helper verifies account/region/table/task/image/cutoff, current unresolved
-identities, no completed/terminal/publication facts or observed children, and normal
-selector decisions. Preview makes no AWS writes. Execution revalidates the entire
-saved plan/source, then uses revision-conditional parent updates to SELECT and
-ENUMERATE, preserving original identities/timestamps/failure history. It never
-deletes rows, writes S3, creates children or publishes events itself. Strong reads
-also check the two expected artifact IDs; index reads reject other observed children.
-The service must remain stopped throughout; these checks are not distributed fencing.
-
-On interruption/lost acknowledgment, keep ingestion stopped and rerun execution
-with the same manifest, checkout and task/image. Already committed exact parent
-transitions are no-ops; changed source/state or unrelated work is rejected. Do not
-generate a new preview after partial execution. After verified execution, restart
-the tested image through the normal activation path. Normal enumeration/acquisition
-must store four artifacts total and publish two complete FilingReady events. Verify
-original bytes, exact selected membership, stored/published checkpoints, no new
-terminal failures, and the two dashboard entries after Refresh. Re-running the
-operator helper after processing completes is intentionally rejected.
+A completed rollback may change timestamps and revision tokens. The recovery
+comparison still checks stack identity, executor, application, configuration,
+permissions and trigger or service state. Active updates, failed rollbacks and
+incompatible releases block. Keep runtime health checks and access fingerprint
+verification in each job. The retained schema-2 parent proof keeps `pointer_scope_verified`
+and every applicable real permission/health check, with pinned original qualification
+and new policy evidence. It rejects the old proof and an affirmative independent-
+protection claim. Filings' original qualification leaves provider/GitHub checks false;
+its separate administrator evidence retains the provider catalogue/migration proof.
+The transition helper revalidates those plus fresh gates, preserving original bytes.
+The synthetic example contains no affirmative checks and cannot enable automation.
 
 ## Configuration and offline validation
 
@@ -461,7 +294,7 @@ not make construct renaming/resource replacement safe.
    single-platform manifest; record registry digest and scan findings.
 5. Save the digest in tracked production config, review/deploy runtime using the same pattern.
    Runtime CDK leaves desired zero. Record outputs and actual stopped task state.
-6. Configure GitHub via [infra/github](../infra/github/README.md), company inputs,
+6. Configure GitHub via [infra/github](#installation-reference), company inputs,
    diagnostics/notifications and readiness before activation.
 
 State exports are strong cross-stack references; removal requires deliberate
@@ -529,190 +362,6 @@ October 26. The December 4 reviewed seed and verified enabled index contain
 248 companies. Do not request strong GSI consistency; allow propagation and
 investigate persistent mismatches rather than reseeding. Runtime configuration is
 DynamoDB, not the local seed/document.
-
-### October 15 universe expansion
-
-A separate create-only transaction was applied on October 15 locally (October 16
-UTC), adding 22 SEC-verified companies; META was already enabled. Strong reads
-verified exactly 72 enabled records and preserved all 50 original records. Those
-inputs are now combined in
-[`companies.prod.json`](../infra/seed/companies.prod.json); the separate additions
-file has been removed. This local consolidation made no AWS changes. Do not
-submit the combined raw transaction for verification; use the additive loader
-for repeat loads.
-
-The enabled index returned all 72 CIKs and the running service attempted a Yahoo
-refresh with all 72 at `2026-10-16T00:23:53Z`, without a restart. Calendar refresh
-failed with `IncompleteCalendarSnapshot`, also observed before the update. Last
-successful calendar collection was October 13; fresh expanded calendar coverage
-was not established. Safety polling remains enabled.
-
-Company changes enter the running scheduler on its normal five-minute reload;
-no application deployment or restart is needed. Additions without calendar hints
-use safety polling until the next scheduled daily Yahoo refresh supplies their
-observations. The active refresh loop does not immediately advance its deadline
-when company scope changes. Keep the fixed live cutoff for all additions.
-See [the reviewed identities and consolidated diagnostic input](PRODUCTION_UNIVERSE.md#october-15-2026-additions).
-The finite cloud deployment diagnostic remains pinned to its original 50-company
-scope; update that reviewed expectation before running it against the expanded
-universe. No finite diagnostic was run for this data-only expansion.
-
-### October 26 universe expansion
-
-The user requested 23 symbols; UNH, TSLA and IBM were already enabled. The additive
-loader inserted the other 20 SEC-verified companies and skipped all 72 existing
-records without differences. Strong base-table verification at `2026-10-26T23:14:53.006Z`
-matched all 92 records exactly to the consolidated seed, with no missing or extra
-companies; the enabled-company index returned 92. See the
-[reviewed identities](PRODUCTION_UNIVERSE.md#october-26-2026-additions).
-
-No service restart or application release was performed. Additions enter the normal
-five-minute reload and use safety polling until calendar expectations are available.
-Runtime pickup and fresh calendar coverage for the expanded scope were not checked.
-The fixed live acceptance cutoff remains unchanged.
-
-### December 4 universe expansion
-
-The user supplied 216 entries representing 210 distinct symbols. After removing
-six repeated entries and the 53 companies already enabled, the additive loader
-inserted 156 SEC-verified companies and preserved all 92 previous rows without
-differences. `BRK.B` uses the verified `BRK-B` symbol. The user chose to skip `WBD`,
-which was delisted after its acquisition and is absent from the current mapping.
-See [the reviewed identities](PRODUCTION_UNIVERSE.md#december-4-2026-additions).
-
-Independent strong base-table verification at `2026-12-05T00:41:45.939Z`
-(December 4 locally) matched all 248 enabled records exactly to the seed, with no
-missing, extra or mismatched companies; the enabled-company index returned all
-248 CIKs. Evidence is retained outside Git at
-`/private/tmp/finbot-universe-20261204-production-verification.json`.
-
-No service restart or release was performed. Additions enter the normal five-minute
-reload and use safety polling until calendar expectations are available. Runtime
-pickup and fresh expanded calendar coverage were not separately verified. The
-fixed live acceptance cutoff remains unchanged.
-
-## GitHub application delivery and activation
-
-Phase 4 installation, constrained-executor migration, actual restricted-role
-qualification and normal main-push acceptance preceded the rename.
-See [delivery evidence and setup](CICD_DELIVERY.md). Both
-`FINBOT_DELIVERY_ENABLED` and `FILINGS_DELIVERY_V2_ENABLED` are true. Either switch alone can block new coordinator work. Neither flag stops ingestion or cancels
-an active handoff. Fresh setup payloads default off and are not routine inputs.
-
-For routine delivery, push a change to main and watch `CI`.
-
-1. Credential-free application/CDK/workflow checks build and exercise one ARM64 image.
-2. `infra.yml`, the only production coordinator, transfers that exact run/attempt's
-   tar, verifies its checksum and image ID, and resolves its immutable ECR digest.
-3. Protected planning discovers `BaselineTaskDefinitionArn` from the runtime stack,
-   verifies drift and the retained baseline, and synthesizes a private assembly.
-4. Image-only changes use the existing scoped application role once effective
-   access has been proven. Supported infrastructure,
-   operational or mixed changes show a safe summary and wait for approval in
-   `production-infrastructure`. Tooling filenames alone do not require approval;
-   actual unknown/unsupported targets block before interruption. Documentation-only
-   changes with no intended runtime difference do not restart the worker.
-5. The pipeline rechecks the exact candidate, main, access and deployed state.
-   It deploys, verifies identity/health/intended count, and archives a success receipt.
-
-One concurrency group covers publishing, planning, approval, application,
-state/runtime updates and rollback. Active handoffs are not cancelled. A newer
-main commit invalidates an ordinary pending approval; there is no silent replan.
-After a handoff starts, finish or recover it even if main advances.
-
-For infrastructure work, the pipeline captures the prior revision/count/image and
-configuration, proves every observed task STOPPED, applies state then runtime with
-an explicit constrained CloudFormation executor, rediscovers the baseline output,
-settles the reviewed revision at zero and separately restores the captured count.
-An intentionally paused service stays paused. Application changes reuse the existing
-`release.py` stop/wait/start and bounded restoration. No image is rebuilt after review.
-
-Use GitHub Actions **Production delivery → Run workflow** with a successful
-current-main CI run to retry an intermediate release. The latest validation attempt
-must have passed; a failure later in delivery does not invalidate that tested build.
-Image artifacts expire after 14 days. Rebuild current main if an intermediate artifact
-has expired; never substitute another run or an unverified image.
-
-Use **Roll back application → Run workflow** and enter a retained successful
-release ID to roll back. Current tooling selects its retained compatible ECR digest,
-preserves current infrastructure/settings/count and uses the same coordinator.
-Rollback does not depend on the old CI tar. Current configuration and checkpoint
-compatibility must match; old pre-filter, pre-FilingReady or pre-source-retry images
-are excluded. Do not select a raw digest or rerun obsolete workflow code.
-
-The pipeline never activates a stopped service. Initial activation requires separate
-readiness approval and an explicitly authorized operator operation. Keep
-`activation_approved` in protected bindings at the already reviewed value; setting
-it true permits replacing an active worker, not starting a paused one. The direct
-`release.py` operator interface remains available only for separately reviewed
-activation/emergency recovery. Normal delivery does not use its legacy `--github`
-wrapper or the old copied baseline variable.
-
-Health verification reads metadata and exact task/container digest/HEALTHY status.
-It does not fetch SEC/Yahoo data, inspect business records, replay filings, send
-messages, run the finite cloud diagnostic or prove downstream delivery/financial
-accuracy. Normal enabled ingestion resumes under the existing service authorization.
-The handoff still incurs downtime and the 150-second SEC startup quiet period;
-ECS API observations do not provide formal distributed exclusion. Forced runner
-termination can prevent cleanup, so preserve and inspect the private checkpoints.
-
-### Filtering compatibility
-
-Keep the fixed cutoff in CDK/task configuration. Pre-filter images cannot validate
-skip checkpoints and are unsuitable active rollback targets. For incompatible
-schema/configuration changes: pause delivery, stop/wait, merge/pass CI, stage while
-stopped, pause again, preserve staged digest in tracked CDK configuration, review/deploy and independently verify the
-current CloudFormation baseline, then explicitly reactivate the reviewed digest. No bulk migration/queue
-purge is needed. Published objects/events and terminal facts remain intact.
-
-The `earnings-acquisition-v2` attachment-routing revision uses normal application
-delivery; it requires no CDK deployment or schema migration. Pending affirmative
-v1 work can upgrade to v2 during re-evaluation. Blocked checkpoints retain their
-guards, and completed enumeration snapshots are not reopened automatically.
-Recovering previously omitted attachments requires a separate reviewed operation
-with explicit filing/attachment scope; do not reset acquisition state or widen
-the cutoff as part of this release. V1 images cannot update v2 pending selection
-checkpoints; use a rollback image supporting v2 checkpoints. See the
-[current rules](ARCHITECTURE.md#filing-admission-and-document-selection).
-
-## Exceptional infrastructure migrations and release recovery
-
-Routine supported infrastructure updates use the approved pipeline above. New or
-replaced state/network/access resources, changed exports, subscriptions, cutoffs,
-source-retry activation, destructive/schema changes and runtime upgrades remain
-separate reviewed migrations. Unsupported changes are blocked before stopping ECS.
-Do not bypass a blocked plan by changing private settings or selecting an old image.
-
-Before authorized manual maintenance, pause both delivery paths, drain active jobs
-and obsolete approval-waiting runs, then capture the current revision/count/digest.
-Use the existing quiescence helper to prove every observed task STOPPED. Review the
-current stack outputs and compatible image/configuration; a historical ARN is not a
-fallback. Direct CDK/operator commands in the provisioning and recovery references
-are exceptional procedures, not routine deployment steps. Never reapply a saved
-old complete stack to roll back application code.
-
-| Result | Recovery |
-| --- | --- |
-| `verified_running` / `verified_paused` | Exact digest and intended count verified; retained receipt written last |
-| `failed_restored` | Previous application restored only after compatibility proof; release remains failed |
-| `failed_paused` | Partial infrastructure/configuration cannot be proven compatible; keep paused and review private checkpoint |
-| `failed_pause_unverified` / `failed_restore_unverified` / missing checkpoint | Pause delivery, prove STOPPED, inspect exact resources and events; restore only after explicit compatibility review |
-| stale/changed baseline or access | Prepare a fresh current-main plan; previous approval cannot authorize it |
-| runtime changed but no completion receipt | Inspect exact state and adopt a new verified baseline through the separately administered seed process |
-
-Each mutation is preceded by an owner-only local checkpoint and immutable private
-archive checkpoint. Raw exceptions, production assemblies and configuration remain
-private, including failures; public output contains fixed reasons and a diagnostic ID.
-The coordinator does not reverse a successful state change, delete evidence or launch
-an old image after unverified quiescence. A failed CloudFormation operation may have
-rolled back normally; recovery still verifies its resulting resources. Terminal or
-unknown stack states remain paused. API polls and restoration have finite deadlines;
-normal workflow timeouts and forced runner loss remain recovery limitations.
-
-Do not reset checkpoints, delete raw objects, purge queues or resend notifications
-to repair a deployment. Existing targeted recovery runbooks retain their own explicit
-operation scopes. Historical application workflow instructions are preserved in
-[DELIVERY_HISTORY](DELIVERY_HISTORY.md); their old dispatch inputs are retired.
 
 ## One-shot live calendar check
 
@@ -807,7 +456,7 @@ After release independently verify one healthy ARM64 task/exact digest/cutoff,
 full calendar company/date scope and age, configured provider, SEC progress,
 selection diagnostics and selected S3/stored/published facts. HEALTHY alone does
 not prove calendar coverage/delivery. Short observations do not establish sustained
-reliability or worst-case memory. Record unresolved findings in [BACKLOG](BACKLOG.md).
+reliability or worst-case memory. Record unresolved findings under Discovery in the workspace root `ROADMAP.md`.
 
 ## Automatic recovery and alarms
 
@@ -849,7 +498,7 @@ the verified Phase-0 baseline and remain enabled after Phase 4. Fresh CDK settin
 default false. Preserve the effective production flag, alarms and compatible
 checkpoint readers during delivery. Turning the flag off through a reviewed setting
 change still honors existing schedules; an older revision is unsafe with deferred
-retry checkpoints. The [original staged rollout](SOURCE_RETRIES.md#original-release-and-rollback-procedure-historical)
+retry checkpoints. The [original staged rollout](https://github.com/ilancooke/finbot-discovery/blob/1960becf85c68fa8eaf1160267e4dcb0c3ae0add/docs/SOURCE_RETRIES.md#original-release-and-rollback-procedure-historical)
 is historical and must not be repeated for routine application delivery.
 
 TerminalFailures emits on new transitions, not continuous zeros. Sparse evaluation
@@ -908,323 +557,59 @@ Clear selected documents can proceed with unresolved attachments omitted.
 
 ### Optional submission archive handling
 
-The parser fix for optional complete-submission archives was deployed through
-successful CI/release **47895284883** for commit `17b1a5e`; read-only inspection
-verified healthy Fargate task definition revision 37 and the matching image.
-Existing terminal-work recovery remains a separate operator step.
-On 2026-12-07, ERIC `0001628280-26-077617` reproduced
-`SECIncompletePackageError: document tables and directory are inconsistent`:
-the filing index linked its complete-submission ZIP but directory HTML/JSON did
-not list it. The actual primary, exhibit, image and submission TXT were present.
-Captured pages and offline replay are outside Git under
-`investigations/2026-12-07-incomplete-package` at the workspace root.
+Verify the running image supports optional archive rows before any targeted
+retry. Capture and preview current failure reports with the failed-work operator.
+Select only reviewed enumeration failures. A deployment does not reopen terminal
+checkpoints. Check normal selection and publication before acknowledgment.
+Never reset counters, purge reports or force publication. See [failed work](FAILED_WORK.md)
+for exclusion proof and preview requirements.
 
-Local verification passed 1,089 tests, including 33 archive-row regressions;
-nine hosted Fargate image checks were skipped locally. Compilation, package build
-and diff checks passed. The captured original index now enumerates successfully,
-and adding the archive to its directory produces the same package. The replay
-made no SEC requests, AWS writes or downstream model calls. Production image
-build/validation remains in hosted CI.
+## Separately authorized operations
 
-Release the parser through normal CI/Fargate delivery and verify the running
-image before targeted retry. Capture and preview current failure reports with
-the failed-work operator, then select only reviewed `ENUMERATE` failures caused
-by this archive-row shape. Deployment does not reopen terminal checkpoints.
-After recovery, inspect normal selection/publication state before acknowledgment;
-enumeration alone does not establish earnings eligibility. Do not reset counters,
-purge reports, force publication or reopen unrelated work.
+Never reset acquisition as routine recovery. A reset can destroy stored data.
+For historical compatibility analysis, consult the [original procedures](https://github.com/ilancooke/finbot-discovery/blob/1960becf85c68fa8eaf1160267e4dcb0c3ae0add/docs/DEPLOYMENT.md)
+including image and attachment recovery. Revalidate the current scope, tooling,
+backups and approval before considering any destructive operation.
 
-ERIC and GLDG `0001437749-26-038965` both exhausted enumeration before selection
-was recorded. The updated checkout operator classifies these states as
-`retryable / enumeration_before_selection` when their exact saved failure still
-matches. It queues only enumeration, preserving missing selection and all failure
-history so normal routing decides eligibility. A later verified normal exclusion
-can resolve the original report without an earnings event; unresolved outcomes
-remain queued for review. See FAILED_WORK.md for the exact exclusion proof.
-This checkout-tool change needs no additional service deployment. Generate a new
-preview from the saved capture before any retry, and a further preview after
-processing before acknowledgment. No production retries are part of local tests.
+## Installation reference
 
-## Calendar alarm investigation (2026-10-16 UTC)
+The installed environments are main-only with administrator bypass disabled.
+Use `AWS_REGION` and the same protected `FILINGS_BINDINGS_JSON` in all three.
+Keep `PLAN_ROLE_ARN` and `FILINGS_PRIVATE_CONFIG_JSON` in `production-plan`.
+Use separate `APPLY_ROLE_ARN` values for `production` and `production-infrastructure`.
+Only the latter requires infrastructure owner review. Changes to delivery access
+need separate authorization. Do not rerun the [original installation](https://github.com/ilancooke/finbot-discovery/blob/1960becf85c68fa8eaf1160267e4dcb0c3ae0add/infra/github/README.md)
+for routine changes.
 
-The last successful full Yahoo refresh completed `2026-10-13T14:48:45.962504Z`
-for 50 companies, with 45 observed events and date coverage through November 11.
-CloudWatch shows repeated `IncompleteCalendarSnapshot` refresh failures from
-`2026-10-14T14:48:50Z`, before the October 15 universe expansion. Failed collection
-preserves the prior expectations and successful freshness checkpoint.
+### Prepare a fresh review bundle
 
-`CalendarStale` transitioned to ALARM at `2026-10-15T14:49:44Z`, after the last
-success reached the configured 172800-second (48-hour) age limit. This is calendar
-collection age, not expiry of the stored events' dates. `CalendarScope` has one
-recorded transition in the inspected four-day history: OK to ALARM at
-`2026-10-16T00:28:04Z`, after the expansion to 72. The current successful snapshot
-still covers only 50 CIKs, so its company scope no longer matches. The underlying
-refresh failure predates the expansion; the current scope mismatch follows it.
-
-A read-only local reproduction with the production Yahoo adapter rejected the
-October 15 first page: requested size 100, reported total 192, but 101 event rows
-returned. Follow-up inspection resolved the apparent inconsistency: that first
-page contains exactly 100 distinct tickers, and offset 100 contains 92 distinct
-tickers with 93 event rows. Offset 200 is empty. Across the pages there are 192
-distinct tickers and 194 distinct events. PLLMF and PLLMD each carry two quarterly
-announcements. This demonstrates that the observed endpoint paginates company
-groups while expanding multiple events into rows; the current adapter incorrectly
-uses event-row counts for page size, total and offset accounting.
-
-The fix is to validate/count distinct tickers for pagination, advance offsets by
-the company count, and retain every event row for event validation and repeated-pass
-comparison. Keep terminal-empty evidence, stable totals/schema, request/row/deadline
-bounds, cross-page group checks and same-CIK/date ambiguity rejection. Multiple
-events for a company in the curated universe remain ambiguous; unrelated companies
-with multiple events must not prevent a valid global page from being enumerated.
-The adapter fix is implemented locally with regression and installed-container
-coverage; production deployment remains pending. Cloud logs retain only the
-exception type; this is a live reproduction using the production adapter rather
-than a saved raw cloud response.
-
-Local validation with the corrected adapter completed a read-only 30-day check
-for all 72 reviewed companies (`2026-10-15` through `2026-11-13`) in 223 seconds,
-using the existing 300-request/600-second/30000-row bounds. Yahoo supplied 45
-observations for 45 companies; the report explicitly lists 27 companies without
-observations. This verifies consistent collection for the requested scope, not
-independent provider coverage of every company. The report is
-`/private/tmp/finbot-yahoo-grouped-pagination-72-20261016.json`. No AWS/SEC requests
-or durable calendar writes were made by this diagnostic.
-
-The calendar alarms remain enabled. A complete validated refresh for all 72 CIKs
-is needed to repair freshness and scope. The fix uses normal application delivery;
-no CDK, environment, table schema, universe, or checkpoint reset is needed. After
-activation, verify a new successful calendar checkpoint covering all 72 companies
-and the expected dates, then confirm both alarms return to OK through normal
-metric evaluation. A local read-only check does not update those checkpoints. Existing calendar observations and SEC
-polling/recovery remain intact. New companies without calendar observations rely
-on safety polling. Do not fabricate a success checkpoint or force alarms to OK.
-See OPS-002 for follow-up.
-
-Alarm histories and aggregated log evidence are saved outside Git at
-`/private/tmp/finbot-calendar-alarm-investigation-20261016.json`; bounded public
-pagination summaries are under
-`/private/tmp/finbot-yahoo-pagination-evidence-20261016.json` and
-`/private/tmp/finbot-yahoo-pagination-union-20261016.json`. No raw Yahoo
-payloads, cookies or credentials are retained in these reports.
-
-## Last recorded verification
-
-These are dated observations, **not a fresh live inspection**.
-
-### Cutoff and configuration rollout (2026-10-12 UTC)
-
-ADRs 014–015 were deployed via [run 38199947638](https://github.com/ilancooke/finbot-discovery/actions/runs/38199947638).
-CDK/GitHub baseline is revision 16; active revision 17 was verified healthy with
-cutoff `2026-10-06T04:00:00Z`, matching image, non-stale calendar and resumed SEC
-polling. Automatic delivery is enabled. No acquisition reset was performed.
-
-### Readable-layout reset (2026-10-11 UTC)
-
-The readable-layout
-reset completed **2026-10-11 UTC (October 11 locally)** under ADR 013.
-
-| Evidence | Recorded result |
-| --- | --- |
-| Application validation | [CI 38154317521](https://github.com/ilancooke/finbot-discovery/actions/runs/38154317521) passed; local application 648 passed/8 offline-gated skips, CDK 29 passed, ARM64 container 8 passed; template lint had no errors and guard passed |
-| New image | `sha256:b586350bfa6012b050c13066c7deba7a8550ad58da86342f9672b68f52a5ee2a`; ARM64; scan retained the previously accepted zlib finding |
-| Staged infrastructure | CDK baseline 12, compatible image and `2026-10-09T04:00:00Z` cutoff; runtime staged at zero before deletion |
-| Activation | [Run 38155193152](https://github.com/ilancooke/finbot-discovery/actions/runs/38155193152) succeeded from `111f1a3635a849e0242ddcca6bd283ff3e78bbf8`; application revision 13, service `1/1/0`, COMPLETED/HEALTHY, exact digest/cutoff verified |
-| Reset inventory | 112,433 S3 object versions/delete markers, 3,120 Filings rows, 113,204 Artifacts rows, zero Calendar satisfaction rows; 14 historical failed-work messages |
-| Empty-state verification | All S3 versions/delete markers, Filings/Artifacts rows, Calendar satisfaction rows and visible/in-flight/delayed failed-work messages verified zero before restart |
-| Preserved configuration | Exact strong-read comparison retained all 50 Companies and 48 non-satisfaction Calendar records |
-| Failed-work alarms | Both Visible and Age alarms returned OK at `16:25:53Z` and `16:25:36Z`, respectively |
-| Runtime | Matching/non-stale/configured calendar, zero startup queues/recovery errors; SEC polling resumed after the normal quiet period |
-| Fresh acquisition | HOVR's October 9 10-Q (`0001213900-26-108211`) and earnings 8-K (`0001213900-26-108213`) rediscovered at `16:30:10Z`; three selected HTML artifacts stored/published, zero retries/pending/terminal facts; parent enumerated child counts 1/2 |
-| Live object verification | Three `HOVR/2026-10-09_{10-Q,8-K}_<accession>/<filename>` objects; HEAD sizes 487,327/32,065/21,073 bytes agree with database, SSE-S3 and version 2 acceptance provenance verified; matching new S3 URIs and publication checkpoints |
-
-Reset inventory and verification remain outside Git under
-`/private/tmp/finbot-acquisition-reset-20261011-readable{,.verified}.json`, with
-preserved-configuration evidence alongside. An initial partial S3 deletion stopped
-on per-object errors; resumption used the original reviewed inventory and bounded
-transient-error retries. No database deletion occurred in the failed attempt.
-Historical terminal records and queue messages were deliberately removed under
-the reset scope; they were not repaired/redriven. Older logs and the dated evidence
-below remain historical.
-
-Fresh acquisition evidence is `/private/tmp/finbot-layout-live-evidence.json`.
-Storage and acknowledged SNS publication were verified; downstream receipt was
-not tested. First safety polls remain staggered across an hour, so additional
-companies repopulate through the normal schedule.
-
-Automatic GitHub delivery was restored after the reset. Pre-reset images remain
-unsuitable active rollback targets for this layout.
-
-### Historical filtering verification
-
-These are dated observations, **not a fresh live inspection**. Migration/deployment
-and filtering activation are complete. Last checkpoint: **2026-10-11 UTC
-(October 10 locally)**.
-
-| Evidence | Recorded result |
-| --- | --- |
-| Filtering activation | [Run 38102021956](https://github.com/ilancooke/finbot-discovery/actions/runs/38102021956), completed `2026-10-11T01:36:57Z`; release-script commit `e07bd6fe17c43d2b8538d826bd9d2208d8ae629f` |
-| Application | Filtering source `182f456bf5586389dc925e4b1289ba3d3534df2c`; digest `sha256:b98313062d1b5edff55f3cd3fa19ea43ab62f9bb07dc8e655ba47e0b9d735c3d` |
-| Service | Application revision 10, CDK/GitHub baseline 8, `1/1/0`, COMPLETED/HEALTHY ARM64, fixed cutoff |
-| Recovery | 759 before-cutoff skips/no warnings/errors; observed pending ENUMERATE/ACQUIRE/PUBLISH counts zero; strong sample skips/four original terminal bundles preserved |
-| Runtime | Matching/non-stale/configured calendar, empty startup queues; no newly eligible filing in inspected startup window |
-| Local Yahoo | October 9–November 7: 50 companies/49 observations; NVDA absence reviewed as expected |
-| Initial cloud Yahoo | October 10–November 8: 50 companies/47 events, completed `2026-10-10T14:32:05.877115Z` |
-| Actual acquisition | Citigroup `0000831001-26-000045/R1.htm`: 73,390-byte SSE-S3 object/stored/published facts; downstream receipt untested |
-| Finite diagnostic | Revision 4 passed/exit zero; 50 reads/three checkpoints/immutable test bytes/EMF; peak RSS 366 MiB with 256-MiB buffers; fixtures later verified absent |
-| Notifications | Subscription/email and CloudWatch liveness SNS path verified October 10; not every threshold tested |
-
-Initial image pull failed once before Python startup; same digest succeeded on
-retry without image/network/IAM changes, cause undetermined. Filtering activation
-initially failed/restored stopped state due to combined revision/count startup.
-Separate updates succeeded using the same application digest; release scripts run
-outside the application image from workflow checkout. Detailed intermediate
-approvals/tasks/CI counts remain in Git.
-
-At that checkpoint, four oversized complete-submission TXT artifacts retained
-original terminal facts; selection did not repair/delete them. The later ADR 013
-reset cleared acquisition state explicitly. HIGH `CVE-2026-85091` in initial Debian trixie
-zlib was operator-accepted for research, not suppressed/fixed. Recheck on image
-updates. Open selection/provider/memory observations are in [BACKLOG](BACKLOG.md).
-
-Recorded production references: account `559007813222`, region `us-east-1`,
-`finbot-prod-state`/`finbot-prod-runtime`, cluster/service `finbot-prod`, family
-`finbot-prod-ingestion`, log group `/finbot/finbot-prod`, raw bucket
-`finbot-prod-state-artifacts82dd59a1-8gt63rcgmaua`, tables
-`finbot-prod-{companies,calendar,filings,artifacts}`, artifact SNS
-`arn:aws:sns:us-east-1:559007813222:finbot-prod-artifact-ready`.
-[Saved GitHub variables](../infra/github/production-variables.env) retain reviewed
-targets. Obtain current stack outputs before operations; historical references
-are not authorization.
-
-## Targeted DAL/WFC/JNJ attachment recovery
-
-`scripts/recover_earnings_attachments.py` is a local operator command for these
-four v1 omissions, not a general backfill or runtime job:
-
-| Ticker | Completed 8-K accession | Missing attachment | Expected content |
-| --- | --- | --- | --- |
-| DAL | `0000027904-26-000035` | `deltaairlinesannouncessept.htm` (EX-99.1) | Quarterly earnings release |
-| WFC | `0000072971-26-000318` | `wfc3qer10-13x26ex991xrelea.htm` (EX-99.1) | Quarterly earnings release |
-| WFC | `0000072971-26-000318` | `wfc3qer10-13x26ex992xsuppl.htm` (EX-99.2) | Quarterly financial supplement |
-| JNJ | `0000200406-26-000189` | `a2026q3exhibit992.htm` (EX-99.2) | Supplementary sales data, earnings statements and reconciliation |
-
-Run from the repository root using its installed `.venv`. The helper reads the
-account and SEC contact header from ignored `infra/cdk/config.local.json`
-(`--private-config` overrides the path), and uses the selected AWS profile.
-It checks the fixed production account/service/tables, pins the current task
-definition/image in the manifest and respects its configured cutoff/SEC rate.
-The application must already be running a v3-compatible image when using the
-current helper (a retained v2 helper requires its matching compatible image).
-This must be verified before the operation; the helper does not build or deploy an image. No CDK deployment,
-schema migration or infrastructure change is required for the helper.
-
-1. Pause delivery with `FINBOT_DELIVERY_ENABLED=false`; verify no release is
-   in progress. Capture current service/task identifiers, scale desired count
-   to zero, wait for the captured tasks to stop, and verify zero desired,
-   running and pending tasks. Both helper modes require all observed service
-   tasks to be STOPPED before making SEC requests. Keep delivery paused until
-   recovery and restart verification finish.
-2. Create a new preview file outside Git. This fetches the three package indexes,
-   directory snapshots and required primary routing bytes; it makes no AWS writes
-   and does not download the four attachments:
-
-   ```bash
-   .venv/bin/python scripts/recover_earnings_attachments.py --profile default \
-     --manifest /private/tmp/finbot-discovery-attachments-NEW-ID.json
-   ```
-
-   Review the four `additions`, selection reasons, canonical parents and pinned
-   task/image. The manifest also records all package metadata/decisions and hashes
-   fetched primary routing bytes. Preview refuses preexisting targets, blocked or
-   incompatible parents, and any additional selected-but-missing attachment.
-3. Execute the reviewed preview while still stopped:
-
-   ```bash
-   .venv/bin/python scripts/recover_earnings_attachments.py --profile default \
-     --manifest /private/tmp/finbot-discovery-attachments-NEW-ID.json --execute
-   ```
-
-   Execution re-fetches SEC evidence and strong canonical records, rejects changes
-   before writing, and conditionally creates only the four canonical child records
-   with the current selector's SELECT checkpoints and pending ACQUIRE eligibility. It verifies those
-   checkpoints, preserved parents and existing selected children before reporting
-   `queued`. The first enumeration timestamp/count remains unchanged; those counts
-   describe the original snapshot, not today's number of children. The helper also commits the full reviewed filing membership, preserving the first
-   enumeration timestamp/count. No S3/SNS/SQS, calendar, satisfaction or company
-   writes occur in the helper. If interrupted,
-   keep ingestion stopped and resume **the same manifest** with `--execute`;
-   compatible partial creates/selection writes are idempotent. Unexpected conflicts
-   stop the operation for review. Do not delete records or regenerate the preview
-   to bypass a conflict.
-4. Restore desired count one on the same service/task definition and wait for
-   stability. Normal pending recovery downloads/stores the four raw attachments,
-   publishes complete filing-ready events including existing selected files, and performs normal calendar satisfaction
-   handling. Verify HEALTHY task/container state, four strong artifact records with
-   `stored_at`, `s3_uri` and `published_at`, corresponding S3 keys, and no new terminal
-   failures. Existing files are not downloaded again. Each new snapshot includes all selected
-   stored files; previous notification payloads remain unchanged. Then restore delivery with
-   `FINBOT_DELIVERY_ENABLED=true`. Keep the preview outside Git for interrupted
-   recovery.
-
-## Explicit acquisition reset
-
-ADR 013 authorizes the October 2026 layout transition. Repeating a destructive
-reset requires a new explicit operator scope. Validate the application/CDK tests,
-ARM64 image in hosted CI, its offline AWS runtime checks and template diff first. Pause GitHub
-delivery, verify no release is running, stop/wait for actual STOPPED tasks, then
-stage the compatible image and cutoff with CDK at desired zero. Read the current CloudFormation baseline output; no GitHub baseline ARN is used. Do not activate an earlier image against the new layout.
-
-The reset helper is intentionally scoped to the recorded production account,
-region, raw bucket, service and tables. Its default command is read-only:
+Run from this repository with its application/CDK environments and pinned Node
+dependencies installed. This entry point prepares a private review bundle and
+makes no AWS/GitHub calls. A synthetic example is safe for offline validation:
 
 ```bash
-.venv/bin/python scripts/reset_acquisition.py --profile default \
-  --manifest /private/tmp/finbot-acquisition-reset-NEW-ID.json
+.venv/bin/python -m scripts.prepare_delivery_setup --example \
+  --output /private/tmp/filings-delivery-example-NEW
 ```
 
-Review counts and exact keys/versions before the explicit execution:
+For an actual reviewed installation, fill a private copy of
+[`setup.example.json`](../infra/delivery/setup.example.json) from fresh read-only
+inventory, preserve the exact existing activation decision, and provide the
+separate account/contact file and verified current compatible image:
 
 ```bash
-.venv/bin/python scripts/reset_acquisition.py --profile default \
-  --manifest /private/tmp/finbot-acquisition-reset-NEW-ID.json --execute
+.venv/bin/python -m scripts.prepare_delivery_setup \
+  --config /PRIVATE/setup.local.json --private-config /PRIVATE/config.local.json \
+  --image-digest sha256:VERIFIED_CURRENT_DIGEST \
+  --output /PRIVATE/filings-delivery-NEW
 ```
 
-It requires zero desired/running/pending tasks and all observed tasks STOPPED.
-It deletes version IDs and delete markers, Filings/Artifacts rows, only Calendar's
-`__event_satisfaction__` partition, and purges failed-work SQS. Companies and all
-other calendar records remain. It checks the account/staged task definition,
-refuses unplanned inventory additions, checks per-object errors, retries unprocessed
-DynamoDB writes, waits for queue purge and verifies empty reset targets before exit.
-The adjacent `.verified.json` records successful verification. It never starts
-ingestion or changes infrastructure/IAM. If interrupted, keep stopped, inspect
-remaining inventory and resume from the same manifest (or review a new inventory).
-Do not blindly retry an SQS purge still in progress.
+The new directory is owner-only. It contains the access/archive template,
+bootstrap-independent stopped runtime reconciliation assembly, environment API
+payloads, disabled repository flags and protected bindings. Do not publish its contents.
 
-Only after verified empty state, activate the compatible digest via the normal
-release path. Verify the fixed cutoff, readable keys, original bytes/provenance,
-durable selected/stored/published checkpoints, calendar health and queue alarms.
-Deletion is permanent and downloads incur fresh provider/AWS request activity.
-Preserve inventory/results outside Git; log history and older dated deployment
-evidence remain historical, even though their referenced data was reset.
+## Historical records
 
-## Release retry and evidence repair
+For audit only. Do not replay installation or migration steps. The original files are available at commit `1960becf` via `git show 1960becf:docs/FILE.md`.
 
-Use **Re-run failed jobs** for a temporary failure. The original build and
-prepared plan keep their own IDs. For a fresh plan, open
-**Actions → Production delivery → Run workflow** (`infra.yml`) on main.
-Supply only `ci_run` from the current main push. If the latest actual validation failed or its artifact
-expired, rerun all CI jobs on current main. A changed plan needs fresh review.
-
-When AWS completes a rollback and the prior configuration, permissions and
-health still match the receipt, push the correction normally. If AWS completed
-the intended deployment but the archive write failed, retry the failed job.
-For reviewed repair, use the same workflow with only `recover_release` set to
-the original **plan release ID**. Inspect the preview and private
-`candidates/<id>/changes.diff`, then approve the infrastructure job. It can
-complete evidence for an exact, previously started deployment without updating
-the runtime. Wrong settings, changed permissions, unknown releases or uncertain
-health require investigation. Never use repair to adopt unexplained changes.
-
-Rollback remains a separate action for restoring compatible retained code.
-See [release controls](CICD_DELIVERY.md#phase-35-release-controls).
+[CI/CD Policy Transition](https://github.com/ilancooke/finbot-discovery/blob/1960becf85c68fa8eaf1160267e4dcb0c3ae0add/docs/CICD_POLICY_TRANSITION.md) · [Repository Rename](https://github.com/ilancooke/finbot-discovery/blob/1960becf85c68fa8eaf1160267e4dcb0c3ae0add/docs/REPOSITORY_RENAME.md) · [Delivery History](https://github.com/ilancooke/finbot-discovery/blob/1960becf85c68fa8eaf1160267e4dcb0c3ae0add/docs/DELIVERY_HISTORY.md) · [CI/CD Delivery](https://github.com/ilancooke/finbot-discovery/blob/1960becf85c68fa8eaf1160267e4dcb0c3ae0add/docs/CICD_DELIVERY.md)

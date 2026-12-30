@@ -172,7 +172,7 @@ On 2026-10-09 local time the original 50-company seed was applied and strong bas
 matched all 50 records, with no missing, extra or mismatched attributes. The enabled
 index subsequently returned 50 records. Initial seeding is complete; it is not a
 recurring readiness check. See [deployment procedures](DEPLOYMENT.md#company-universe)
-for initial setup and [dated verification](DEPLOYMENT.md#last-recorded-verification)
+for initial setup and [dated verification](https://github.com/ilancooke/finbot-discovery/blob/1960becf85c68fa8eaf1160267e4dcb0c3ae0add/docs/DEPLOYMENT.md#last-recorded-verification)
 for service delivery evidence.
 
 The first ordered `text` block is read by `tests/unit/test_production_seed.py`

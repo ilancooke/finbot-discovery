@@ -7,12 +7,11 @@ download URLs and identities are retained. Body/image link rules are unchanged.
 This proves package membership, not financial attribution. Explicit Item 2.02
 references to bare Exhibit 99 are supported as a v3 routing format correction.
 
-
 This document describes the current service and its durable contracts. The POC
 migration and subsequent earnings-filtering work are complete. Use
-[README](../README.md) for installation, commands and settings,
+[README](../README.md) for installation and local checks,
 [DECISIONS](DECISIONS.md) for rationale, [DEPLOYMENT](DEPLOYMENT.md) for operations,
-and [BACKLOG](BACKLOG.md) for open work. Historical plans are recoverable in Git.
+and the workspace root `ROADMAP.md` for open work. Historical plans are recoverable in Git.
 
 ## Scope and ownership
 
@@ -21,9 +20,8 @@ is `finbot_ingestion`. It discovers SEC filings, selects relevant documents,
 preserves original response-content bytes in S3, records durable facts in
 DynamoDB and publishes metadata-only `FilingReady` events through SNS.
 
-Current coverage is the [92-company curated universe](PRODUCTION_UNIVERSE.md),
-expanded from the original 50 companies on October 15 and October 26, 2026.
-Approximately 500 companies is the capacity target, not the current company count.
+The [reviewed production universe](PRODUCTION_UNIVERSE.md) defines the seed.
+Verify live coverage separately. The capacity target is approximately 500 companies.
 CIK is stable company identity; ticker is lookup/convenience metadata. The runtime
 requires an existing nonempty enabled universe and never provisions or seeds it.
 The separate local operator tool `scripts/load_companies.py` reads the consolidated
@@ -264,7 +262,6 @@ payload, hash encoding, persisted notification rows and recovery rules are in
 [FILING_READY](FILING_READY.md). The topic is `<prefix>-<environment>-filing-ready`, supplied through
 `FILING_READY_TOPIC_ARN`. There are no per-file notifications in the new runtime. Consumers deduplicate by `(filing_id, snapshot_id)` and own their queues.
 
-
 ## DynamoDB schema and access patterns
 
 Four separately configured tables are required. All base/index keys are strings;
@@ -480,7 +477,7 @@ Market windows use actual offline XNYS sessions, New York dates, DST, holidays a
 early closes. Unknown timing gets a wider window; non-session expectations keep
 their date with a configured fallback. Coverage errors are distinct from holidays.
 Window caches are bounded and reload spans include past/grace/pre-window coverage.
-Defaults and environment names are in [README](../README.md#calendar-scheduling-and-observability).
+Defaults and environment names are in [configuration reference](#configuration-reference).
 
 Required-loop failure, unexpected return or stalled busy work exits nonzero; idle
 workers remain healthy. SIGTERM/SIGINT stops producers and new SEC/Yahoo admissions,
@@ -634,7 +631,7 @@ Ticker/type counts are ordinary `Event=sec_request_breakdown` logs without `_aws
 metadata, never metric dimensions. One atomic dispatch counter update and shared
 flush timestamp preserve the total across metrics and detail logs; retries and
 redirects retain their company/type attribution. Other metrics keep their existing
-dimension sets. See ADR 024 and [request charts](../README.md#sec-request-breakdowns-in-cloudwatch).
+dimension sets. See ADR 024 and [request charts](#sec-request-breakdowns-in-cloudwatch).
 CIK/accession/artifact IDs stay in logs. Metric
 buffers cap samples/names and report drops. Operational samples can repeat during
 repair and are not an exactly-once ledger. Discovery latency measures SEC acceptance
@@ -649,13 +646,13 @@ provider readiness; no inbound health API is exposed.
 CDK owns retained state and a stopped-by-default ARM64 runtime. The installed
 delivery pipeline uses one coordinator for tested images, private production
 planning, infrastructure approval, deployment and rollback. Automatic application
-delivery resumed after the [repository rename](REPOSITORY_RENAME.md).
+delivery resumed after the [repository rename](https://github.com/ilancooke/finbot-discovery/blob/1960becf85c68fa8eaf1160267e4dcb0c3ae0add/docs/REPOSITORY_RENAME.md).
 Successful main CI transfers its exact tested image; protected planning compares actual templates/state and
 resolves the current baseline output from CloudFormation. The routine application
 identity retains its scoped ECS/ECR handoff authority. A separate reviewed identity
 uses an explicit constrained CloudFormation executor for supported state/runtime
 updates. Delivery access, maximum runtime permissions boundaries and shared bootstrap
-remain separately administered. See ADR 029 and [CICD_DELIVERY](CICD_DELIVERY.md).
+remain separately administered. See ADR 029 and [deployment](DEPLOYMENT.md).
 
 One lock spans publishing, planning, review, application, infrastructure and rollback.
 Every approved candidate pins the deployed baseline, access, artifact and private
@@ -698,8 +695,214 @@ case. Reproduce offline with:
 Keep SDK/provider payloads behind adapters, identities/checkpoints deterministic,
 history immutable and tests offline. Source protocols/domain validators are the
 exact callable interfaces. Contract or architecture changes must update this
-document and relevant decision; commands/settings belong in README.
+document and relevant decision; keep configuration here and local setup in the README.
 Use failure/restart tests for durable changes. Do not introduce new services,
 multi-task coordination or downstream interpretation without an explicit scope
 change. Tests, CI and release artifacts hold execution evidence; maintained docs
 describe current behavior and material unresolved limits.
+
+### SEC request breakdowns in CloudWatch
+
+`Finbot/Ingestion` / `SecRequests` counts each dispatched SEC HTTP attempt,
+including unsuccessful attempts, retries and redirect hops. The total keeps its
+`Service=finbot-ingestion`, `Environment=prod` dimensions. The only additional
+metric dimension is `CallType`: `submissions` (company filing polls), `filing_index`
+(HTML listing), `filing_directory` (JSON listing), or `document` (primary/exhibits).
+This produces at most five request metric series per service/environment,
+independent of the number of watched tickers. Existing alarms and other metrics
+retain their dimensions. See [ADR 024](DECISIONS.md#adr-024).
+
+In region `us-east-1`, open **CloudWatch → Metrics → All metrics →
+Finbot/Ingestion**. Select the total or call-type dimension group, filter to
+production and `SecRequests`, and choose **Sum** with a **5-minute** period.
+Call-type counts sum to the total; adding both views double-counts attempts.
+
+Ticker details are ordinary JSON logs with `Event=sec_request_breakdown`,
+`Timestamp` (epoch milliseconds), `Service`, `Environment`, `Ticker`, `CallType`
+and `SecRequests`. They contain no `_aws` metadata and create no custom metrics.
+Each nonempty ticker/type pair emits one aggregated record per flush. Both
+metrics and logs share one atomic snapshot and timestamp. Retries/redirects
+retain original ticker/type attribution; direct calls without company context
+use `Ticker=UNKNOWN`. These are HTTP attempts, not successes or distinct polls.
+
+In **Logs Insights**, select `/finbot/finbot-prod`. For ticker and call-type counts
+from the new ordinary detail logs, use:
+
+```sql
+filter Service = "finbot-ingestion" and Environment = "prod"
+    and Event = "sec_request_breakdown"
+| stats sum(SecRequests) as requests by Ticker, CallType
+| sort requests desc
+```
+
+Filter `CallType = "submissions"` for company polling attempts, or group only by
+`Ticker` for company totals. Logs Insights queries incur scan charges; bound the
+time range and query on demand. Do not turn ticker fields back into metric filters.
+
+To query total request counts without counting call-type or detail records twice:
+
+```sql
+filter Service = "finbot-ingestion" and Environment = "prod"
+    and ispresent(SecRequests) and not ispresent(Ticker)
+    and not ispresent(CallType)
+| stats sum(SecRequests) as requests by bin(5m)
+```
+
+The total query also works across the previous EMF layout. For historical
+company/type analysis across both layouts, select records with both `Ticker` and
+`CallType` present instead of filtering by `Event`. Older aggregate-only data
+cannot be split afterward. Previously published ticker metrics remain available
+for historical queries, but receive no new points after the new image is deployed.
+Custom metric billing stops for hours without new points; reducing flush frequency
+within the same hour would not remove the per-series cost.
+
+## Configuration reference
+
+Production environment values come from the CDK-managed ECS task definition.
+CDK reads tracked production settings from `infra/cdk/config.prod.json`, selected
+by `FINBOT_INFRA_CONFIG`. `FINBOT_INFRA_PRIVATE_CONFIG` selects the ignored
+`infra/cdk/config.local.json`, containing only `account`, `sec_user_agent`, and
+optional `alarm_email`. Private inputs cannot override the cutoff, image digest,
+or other deployment settings. See [DEPLOYMENT](DEPLOYMENT.md) for commands.
+Default offline synthesis uses `config.example.json` with
+`config.private.example.json`, mirroring the production split with dummy values.
+Optional runtime settings use Python defaults when absent from the process
+environment. Explicit environment values take precedence. The tables below
+document required settings and optional defaults without requiring an environment
+file.
+
+Configuration parsing does not
+create clients, resolve credentials or load files implicitly. Region/table/storage/
+messaging requirements apply to normal runtime execution; isolated domain/parser
+utilities need only their own relevant settings.
+
+| Group | Required settings / defaults |
+| --- | --- |
+| SEC | Required `SEC_USER_AGENT`; `SEC_MAX_REQUESTS_PER_SECOND=5` (finite, positive, at most 5) |
+| SEC transport | `SEC_CONNECT_TIMEOUT_SECONDS=10`, `SEC_READ_TIMEOUT_SECONDS=30`, `SEC_MAX_ATTEMPTS=3`, `SEC_BACKOFF_BASE_SECONDS=1`, `SEC_BACKOFF_CAP_SECONDS=30`, `SEC_MAX_REDIRECTS=5` |
+| AWS/DynamoDB | Required `AWS_REGION`, four distinct `COMPANIES_TABLE`, `CALENDAR_TABLE`, `FILINGS_TABLE`, `ARTIFACTS_TABLE` names |
+| DynamoDB execution | Connect/read timeouts 5/10 seconds, 3 attempts, page size 100, 4 workers, 4 CAS attempts, maximum date span 366 days; `DYNAMODB_*` names below |
+| Storage/messaging | Required `ARTIFACT_BUCKET`, same-region standard `FILING_READY_TOPIC_ARN`, standard `INGESTION_DEAD_LETTER_QUEUE_URL`; `MAX_ARTIFACT_BYTES=67108864` |
+| Ingestion | AWS connect/read 5/30 seconds, attempts/workers 3/2, stage failures 3, checkpoint/dead-letter attempts 3/3, inflight artifacts 2, recovery page 100, backoff 1/30 seconds; `INGESTION_*` names below |
+| Deferred SEC 404 | Native enabled=true; window 86400 seconds, deferred admissions 30, admissions per recovery pass 1, reservation 300 seconds. CDK defaults false for fresh configurations; the reviewed production configuration is true and preserved by delivery. See [source retries](SOURCE_RETRIES.md). |
+| Calendar | Provider `placeholder` or `yahoo` (default placeholder), lookahead/near-term 30/3 days, full/near-term refresh 86400/0 seconds, stale after 172800 seconds, maximum companies/events 1000/5000, company page 100, provider attempts 1 for Yahoo or 3 otherwise, checkpoint attempts 3, backoff 1/30 seconds |
+| Yahoo | HTTP timeout 20 seconds, request spacing 1 second, page size 100, maximum pages per slice 20, HTTP attempts 300, raw rows 30000, whole-fetch deadline 600 seconds, request attempts 2, backoff cap 30 seconds, cache `/tmp/finbot-yahoo`; `YAHOO_*` names below |
+| Runtime | XNYS / America/New_York, active/safety 10/3600 seconds, reload/recovery/tick 300/60/1 seconds, refresh retry 60 seconds, poll/enumeration workers 2/1, company/filing/artifact queues 1000/100/200 |
+| Runtime startup/metrics | `RUNTIME_SEC_STARTUP_QUIET_SECONDS=0` locally (150 in ECS), `RUNTIME_METRICS_ENVIRONMENT=local` (deployment environment in ECS) |
+| Runtime health | Metrics/heartbeat 5/30 seconds, stall allowance 1800 seconds, shutdown grace 30 seconds, `RUNTIME_HEALTH_PATH=/tmp/finbot-ingestion-health.json` |
+
+<details>
+<summary>Advanced optional settings and their Python defaults</summary>
+
+These optional settings can be omitted from the process environment. Supply a value
+only when overriding its default. ECS explicitly overrides startup quiet time to
+150 seconds and metrics environment to the deployed environment.
+
+```dotenv
+SEC_MAX_REQUESTS_PER_SECOND=5
+SEC_CONNECT_TIMEOUT_SECONDS=10
+SEC_READ_TIMEOUT_SECONDS=30
+SEC_MAX_ATTEMPTS=3
+SEC_BACKOFF_BASE_SECONDS=1
+SEC_BACKOFF_CAP_SECONDS=30
+SEC_MAX_REDIRECTS=5
+DYNAMODB_CONNECT_TIMEOUT_SECONDS=5
+DYNAMODB_READ_TIMEOUT_SECONDS=10
+DYNAMODB_MAX_ATTEMPTS=3
+DYNAMODB_PAGE_SIZE=100
+DYNAMODB_MAX_WORKERS=4
+DYNAMODB_CAS_ATTEMPTS=4
+DYNAMODB_MAX_CALENDAR_RANGE_DAYS=366
+MAX_ARTIFACT_BYTES=67108864
+INGESTION_AWS_CONNECT_TIMEOUT_SECONDS=5
+INGESTION_AWS_READ_TIMEOUT_SECONDS=30
+INGESTION_AWS_MAX_ATTEMPTS=3
+INGESTION_AWS_MAX_WORKERS=2
+INGESTION_MAX_STAGE_FAILURES=3
+INGESTION_CHECKPOINT_ATTEMPTS=3
+INGESTION_DEAD_LETTER_ATTEMPTS=3
+INGESTION_MAX_INFLIGHT_ARTIFACTS=2
+INGESTION_RECOVERY_PAGE_SIZE=100
+INGESTION_BACKOFF_BASE_SECONDS=1
+INGESTION_BACKOFF_CAP_SECONDS=30
+INGESTION_SOURCE_RETRY_ENABLED=true
+INGESTION_SOURCE_RETRY_WINDOW_SECONDS=86400
+INGESTION_SOURCE_RETRY_MAX_ATTEMPTS=30
+INGESTION_SOURCE_RETRY_PER_PASS=1
+INGESTION_SOURCE_RETRY_LEASE_SECONDS=300
+CALENDAR_LOOKAHEAD_DAYS=30
+CALENDAR_NEAR_TERM_DAYS=3
+CALENDAR_FULL_REFRESH_SECONDS=86400
+CALENDAR_NEAR_TERM_REFRESH_SECONDS=0
+CALENDAR_STALE_AFTER_SECONDS=172800
+CALENDAR_MAX_COMPANIES=1000
+CALENDAR_MAX_SNAPSHOT_EVENTS=5000
+CALENDAR_COMPANY_PAGE_SIZE=100
+CALENDAR_CHECKPOINT_ATTEMPTS=3
+CALENDAR_BACKOFF_BASE_SECONDS=1
+CALENDAR_BACKOFF_CAP_SECONDS=30
+YAHOO_HTTP_TIMEOUT_SECONDS=20
+YAHOO_MIN_REQUEST_INTERVAL_SECONDS=1
+YAHOO_PAGE_SIZE=100
+YAHOO_MAX_PAGES_PER_SLICE=20
+YAHOO_MAX_HTTP_ATTEMPTS=300
+YAHOO_MAX_RAW_ROWS=30000
+YAHOO_MAX_FETCH_SECONDS=600
+YAHOO_REQUEST_ATTEMPTS=2
+YAHOO_BACKOFF_CAP_SECONDS=30
+YAHOO_CACHE_DIR=/tmp/finbot-yahoo
+RUNTIME_MARKET_TIMEZONE=America/New_York
+RUNTIME_MARKET_CALENDAR=XNYS
+RUNTIME_ACTIVE_POLL_SECONDS=10
+RUNTIME_SAFETY_POLL_SECONDS=3600
+RUNTIME_BEFORE_OPEN_SECONDS=7200
+RUNTIME_AFTER_OPEN_SECONDS=7200
+RUNTIME_BEFORE_CLOSE_SECONDS=7200
+RUNTIME_AFTER_CLOSE_SECONDS=10800
+RUNTIME_GRACE_SECONDS=7200
+RUNTIME_NON_SESSION_START_HOUR=7
+RUNTIME_NON_SESSION_START_MINUTE=30
+RUNTIME_NON_SESSION_END_HOUR=19
+RUNTIME_RELOAD_SECONDS=300
+RUNTIME_RECOVERY_SECONDS=60
+RUNTIME_TICK_SECONDS=1
+RUNTIME_REFRESH_RETRY_SECONDS=60
+RUNTIME_POLL_WORKERS=2
+RUNTIME_ENUMERATION_WORKERS=1
+RUNTIME_COMPANY_QUEUE_SIZE=1000
+RUNTIME_FILING_QUEUE_SIZE=100
+RUNTIME_ARTIFACT_QUEUE_SIZE=200
+RUNTIME_METRICS_FLUSH_SECONDS=5
+RUNTIME_HEARTBEAT_SECONDS=30
+RUNTIME_STALL_SECONDS=1800
+RUNTIME_SHUTDOWN_GRACE_SECONDS=30
+RUNTIME_SEC_STARTUP_QUIET_SECONDS=0
+RUNTIME_METRICS_ENVIRONMENT=local
+RUNTIME_HEALTH_PATH=/tmp/finbot-ingestion-health.json
+```
+
+</details>
+
+Durations must be finite and positive except zero disables near-term refresh
+and is allowed for the SEC startup quiet period. Metrics environment must contain
+1–64 letters, digits, underscores or hyphens.
+Backoff cap must be at least base; active cadence cannot exceed safety cadence.
+Runtime worker counts are bounded 1–16 and queues 1–10,000. Health path must be
+absolute; derived reload coverage must fit the repository date-span bound.
+Yahoo requires the America/New_York market timezone. Its aggregate fetch/retry
+budget must fit below the runtime stall allowance with a 60-second margin.
+SEC retries include network/timeouts, 403/429/5xx and package-index 404, with bounded
+jitter and Retry-After. Redirects stay on official HTTPS SEC hosts and consume budget.
+
+The repository encryption policy is
+[ADR 010](DECISIONS.md#adr-010):
+bootstrap/raw-artifact buckets use SSE-S3, DynamoDB uses AWS-owned encryption,
+and failed-work SQS uses SSE-SQS. SNS message bodies are intentionally unencrypted
+at rest. HTTPS and scoped publication remain required. No project KMS keys,
+aliases or application KMS permissions are needed.
+
+Deployment must supply encrypted/HTTPS storage and least-privilege permissions:
+conditional S3 PutObject, GetObject and scoped ListBucket for absence detection,
+DynamoDB table/index access, SNS Publish and operational SQS SendMessage. Ingestion
+must not delete or unconditionally replace raw objects. Resources/policies/retention
+are defined in CDK; no runtime adapter provisions them.
