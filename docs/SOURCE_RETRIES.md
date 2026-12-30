@@ -4,7 +4,7 @@ Phase-0 inventory verified deployed source parity and enabled source retries.
 Phase-3 delivery preserves that state and requires compatible checkpoint readers.
 The original December 26 preparation/rollout evidence below remains historical;
 do not repeat initial activation or reopen terminal work as part of CI/CD changes.
-This behavior belongs entirely to finbot-filings; event contracts are unchanged.
+This behavior belongs entirely to finbot-discovery; event contracts are unchanged.
 
 ## Policy and scheduling
 

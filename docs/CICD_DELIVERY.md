@@ -1,5 +1,12 @@
 # Delivery automation
 
+**Discovery delivery restored · 2026-12-29.** Both delivery switches are enabled.
+The v3 authorization links the original v2 proof to the discovery
+[qualification](https://github.com/ilancooke/finbot-discovery/actions/runs/52647712535).
+The [controlled run](https://github.com/ilancooke/finbot-discovery/actions/runs/52664973387)
+published the tested image and found no runtime change. Keep the historical
+evidence referenced by the [rename runbook](REPOSITORY_RENAME.md).
+
 **Deploy Guard retirement — 2026-12-28:** all three service cutovers are complete.
 The GitHub App, two dedicated AWS stacks, webhook table and pinned host ZIP version
 are removed; App-only source was retired from workspace tooling. The dedicated
@@ -11,30 +18,30 @@ release receipts remain. Current proof validation still needs those old evidence
 objects. Routine delivery and recovery use the installed owner-reviewed-main policy.
 
 **Simplification Step 6 policy installed (2026-12-28).** Schema-2 `owner-reviewed-main-v1`
-authorization and actual-target routing are installed. Both delivery flags are enabled;
+authorization and actual-target routing were installed before the rename. Both flags were enabled and
 filings' three Deploy Guard rules are removed. See the
 [cutover evidence and recovery guide](CICD_POLICY_TRANSITION.md). The owner trusts
 code merged to main, including pipeline code; this provides no independent review
 of malicious merged tooling. Permissions, immutable evidence, infrastructure owner
 review and singleton recovery remain. No new service or IAM grant is introduced.
 
-Current status (2026-12-28): Phase 4 installation, constrained infrastructure
+Pre-rename status (2026-12-28): Phase 4 installation, constrained infrastructure
 migration and actual restricted application-role qualification are complete.
-Automatic application delivery is enabled. Routine application changes require a
+Automatic application delivery was enabled at qualification. Routine application changes require a
 main push and watching Actions; supported infrastructure changes require the owner
 approval shown by the coordinator. Pipeline code accepted into main is trusted;
 a tooling filename does not require another approval.
 
 The original production image was verified and retained as the compatible seed.
-Migration [52201402122](https://github.com/ilancooke/finbot-filings/actions/runs/52201402122)
+Migration [52201402122](https://github.com/ilancooke/finbot-discovery/actions/runs/52201402122)
 and same-image qualification
-[52202908652](https://github.com/ilancooke/finbot-filings/actions/runs/52202908652)
+[52202908652](https://github.com/ilancooke/finbot-discovery/actions/runs/52202908652)
 passed with original settings, resource identities and intended count preserved.
 Normal main-push acceptance
-[52204288809](https://github.com/ilancooke/finbot-filings/actions/runs/52204288809)
+[52204288809](https://github.com/ilancooke/finbot-discovery/actions/runs/52204288809)
 then passed CI, publication, planning and application apply without manual approval.
 Its route was `application / tested_image_only`; no CloudFormation update occurred.
-Both stacks now use the constrained executor without bootstrap-version parameters.
+The state and runtime stacks use the constrained executor without bootstrap-version parameters.
 The qualification exercised actual permission denials and conditional pointer
 writes. Installer-owned immutable authorization is bound by exact version, hash
 and access fingerprint in all three protected environments. Infrastructure retains
@@ -122,7 +129,7 @@ The package-owned replacement was implemented and checked locally before its
 separately authorized Phase 4 installation. The phase-0 observations and setup
 specification above remain dated evidence. Installation and qualification are now
 complete. The replacement requires both `FINBOT_DELIVERY_ENABLED=true` and
-`FILINGS_DELIVERY_V2_ENABLED=true`; both are enabled. Closing these flags prevents
+`FILINGS_DELIVERY_V2_ENABLED=true`. Closing these flags prevents
 new coordinator work but does not stop ingestion or cancel an active handoff.
 
 ### Release path
@@ -258,8 +265,8 @@ A reproducible catalogue command, with private account/region inputs, is:
 
 ```bash
 DISABLE_IAM_POLICY_AUTOPILOT_TELEMETRY=true uvx iam-policy-autopilot@latest generate-policies \
-  /ABS/finbot-filings/scripts/release.py /ABS/finbot-filings/scripts/deliver.py \
-  /ABS/finbot-filings/scripts/delivery_aws.py /ABS/finbot-filings/scripts/release_history.py --account ACCOUNT --region REGION \
+  /ABS/finbot-discovery/scripts/release.py /ABS/finbot-discovery/scripts/deliver.py \
+  /ABS/finbot-discovery/scripts/delivery_aws.py /ABS/finbot-discovery/scripts/release_history.py --account ACCOUNT --region REGION \
   --service-hints ecs ecr cloudformation s3 iam sts sns sqs --pretty
 ```
 
@@ -320,7 +327,7 @@ A completed rollback may change timestamps and revision tokens. The recovery
 comparison still checks stack identity, executor, application, configuration,
 permissions and trigger or service state. Active updates, failed rollbacks and
 incompatible releases block. Keep runtime health checks and access fingerprint
-verification in each job. The installed schema-2 proof keeps `pointer_scope_verified`
+verification in each job. The retained schema-2 parent proof keeps `pointer_scope_verified`
 and every applicable real permission/health check, with pinned original qualification
 and new policy evidence. It rejects the old proof and an affirmative independent-
 protection claim. Filings' original qualification leaves provider/GitHub checks false;

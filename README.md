@@ -1,18 +1,15 @@
-# finbot SEC ingestion
+# finbot-discovery
 
-See the [repository rename procedure](docs/REPOSITORY_RENAME.md) for the offline
-trust comparison, historical image checks and cutover prerequisites.
-The administrator-only `scripts.repository_migration` utility prepares and
-verifies the transition, records the baseline, installs renewed authorization
-and supports recovery. Apply and recover require separate live approval.
+The [repository rename](docs/REPOSITORY_RENAME.md) is complete. Use the
+[delivery guide](docs/CICD_DELIVERY.md) for the verified cutover and current policy.
 
-Automated delivery is installed and enabled. Push to main for routine application
+Delivery is enabled under the discovery identity. Push to main for routine application
 changes and watch GitHub Actions; supported infrastructure or operational changes
 receive a private plan and approval gate. Use the
 [deployment runbook](docs/DEPLOYMENT.md#release-retry-and-evidence-repair) for retries
 and compatible retained-release rollback.
 
-`finbot-filings` is a focused SEC document-acquisition service. Its installed
+`finbot-discovery` acquires SEC documents. The distribution remains `finbot-filings` and the installed
 Python namespace is `finbot_ingestion`. It discovers relevant filings, acquires
 original document bytes, stores immutable artifacts in S3, maintains DynamoDB
 metadata/checkpoints and publishes filing-level `FilingReady` events to SNS. Document
@@ -33,8 +30,8 @@ operational observations and deferred work.
 
 Discovery timing update (verified in the phase-0 deployed baseline): new `FilingReady` payloads include optional
 `discovered_at` from the durable filing's first observation. This is Finbot's
-observation time, not SEC publication time. Release notifications, then earnings,
-then filings. Existing saved payloads and emails are preserved; no replay or resend.
+observation time, not SEC publication time. For compatible additions, release consumers first, in order
+from `finbot-notifications` to `finbot-evidence` to `finbot-discovery`. Existing saved payloads and emails are preserved; no replay or resend.
 See [the contract and rollout](docs/FILING_READY.md#discovery-timestamp-addition).
 
 Deferred SEC retries (enabled in the phase-0 deployed baseline): enumeration/acquisition 404s keep three rapid
@@ -751,8 +748,7 @@ Live ingestion is distinct from deferred historical backfill
 ([ADR 011](docs/DECISIONS.md#adr-011)); earnings selection follows
 [ADR 012](docs/DECISIONS.md#adr-012). Rollback must use an image compatible with
 selection checkpoints. See [filtering compatibility](docs/DEPLOYMENT.md#filtering-compatibility).
-Migration/phase plans and detailed delivery history are retired from the maintained
-docs tree and recoverable in Git. Current documentation describes the completed
+The [retired delivery procedures](docs/DELIVERY_HISTORY.md) are historical. Current documentation describes the completed
 service; routine test/release evidence belongs in CI and release artifacts.
 
 All removed legacy source, extraction/parsing tests, fixtures, docs, scripts and
@@ -761,7 +757,7 @@ sample tickers are recoverable at commit
 source or touching shared data, for example from this repository:
 
 ```bash
-git worktree add --detach ../finbot-filings-legacy 59cacd78a1da01d00b913c2e67185b0a0980d7ce
+git worktree add --detach ../finbot-discovery-legacy 59cacd78a1da01d00b913c2e67185b0a0980d7ce
 ```
 
 No permanent legacy subtree or compatibility CLI remains. Downstream relocation
@@ -787,7 +783,7 @@ Use [DEPLOYMENT.md](docs/DEPLOYMENT.md) for real configuration and deployment;
 never deploy the default dummy inputs. CDK owns retained state and a runtime
 service declared at desired count zero. The coordinator preserves the actual
 reviewed running or paused count; production remains enabled. One-time
-[installation](infra/github/README.md) is complete. Push to main and watch
+[installation](infra/github/README.md) is complete. Once delivery resumes, push to main and watch
 [CI](.github/workflows/ci.yml). It validates and builds/tests one ARM64 image;
 [infra.yml](.github/workflows/infra.yml) coordinates its publication, private plan,
 approval when needed, deployment and verification. Image-only changes use the
@@ -803,8 +799,7 @@ Rollback preserves current settings and checkpoint compatibility. Initial activa
 data recovery and unsupported migrations remain separate explicit operations.
 The original singleton handoff, separate revision/count updates and bounded
 restoration remain in place. Expect downtime and the 150-second startup quiet period.
-Both delivery flags and automatic application mode are enabled after actual
-qualification. Fresh installation payloads default off; do not reapply them to the
+Both delivery switches were restored after qualification and owner approval. Fresh installation payloads default off; do not reapply them to the
 running installation for an ordinary release. Pipeline code is trusted when the
 owner merges main; tooling filenames do not add a separate approval.
 The customized account/region bootstrap template is version-controlled under

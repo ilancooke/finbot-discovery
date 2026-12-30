@@ -1,4 +1,7 @@
-> Current delivery status (2026-12-27): Phase 4 installation, migration and actual
+> **Discovery delivery is enabled.** See [cutover evidence](CICD_DELIVERY.md)
+> and the [operator procedure](REPOSITORY_RENAME.md) for migration history.
+>
+> Pre-rename delivery status (2026-12-27): Phase 4 installation, migration and actual
 > restricted-role qualification passed; automatic application delivery is enabled.
 > Push main and watch Actions. Supported infrastructure changes require owner
 > approval. Owner-reviewed-main delivery is installed; tooling filenames do not add
@@ -73,7 +76,7 @@ separate explicit cloud authorization.
 ### Raster encoding compatibility update (2026-12-05)
 
 First release the notifications schema accepting preparation v1/v2, then deploy
-`finbot-earnings` configuration `eps-openai-luna-v6-v2` before releasing
+the earnings worker (now in `finbot-evidence`) with configuration `eps-openai-luna-v6-v2` before releasing
 the ingestion validator that accepts supported raster bytes under mismatched
 image filenames/headers. The old consumer rejects these otherwise-valid images.
 Keep original source metadata and objects; no storage/schema migration is needed.
@@ -149,7 +152,7 @@ tracked separately. The helper is intentionally scoped to ASML
 `0001628280-26-065813`, BAC `0000070858-26-000481`, UNH
 `0000731766-26-000255`, and CMC `0000022444-26-000065`.
 
-1. Review/commit the changes in finbot-filings, finbot-earnings and
+1. Review/commit the changes in finbot-discovery, finbot-evidence and
    finbot-filing-evals. Pass each repository's checks. Rebuild and validate ingestion
    through its hosted-CI AWS Fargate image pipeline. Build the earnings Lambda asset with
    its pinned Linux Pillow wheel. Deploy/update compatible downstream consumers
@@ -411,13 +414,13 @@ schema/policy checks in [infra/validation](../infra/validation/README.md).
 Read the actual GitHub OIDC subject before configuring trust:
 
 ```bash
-gh api repos/ilancooke/finbot-filings/actions/oidc/customization/sub
+gh api repos/ilancooke/finbot-discovery/actions/oidc/customization/sub
 ```
 
 Append `:environment:production` to the returned prefix, including permanent IDs
 when immutable subjects are enabled. `use_default=true` does not imply name-only
-subjects. Recorded production subject:
-`repo:ilancooke@8453151/finbot-filings@1341430877:environment:production`.
+subjects. Expected GitHub subject after the rename (verify IAM separately):
+`repo:ilancooke@8453151/finbot-discovery@1341430877:environment:production`.
 Trust also requires `aud=sts.amazonaws.com`. Protect production with the main-only
 environment branch policy. Routine delivery has no required reviewer or wait timer
 (ADR 025). No static AWS keys belong in variables/images.
@@ -591,13 +594,12 @@ fixed live acceptance cutoff remains unchanged.
 ## GitHub application delivery and activation
 
 Phase 4 installation, constrained-executor migration, actual restricted-role
-qualification and normal main-push acceptance are complete. Automatic application
-delivery is enabled. See [delivery evidence and setup](CICD_DELIVERY.md). Both
-`FINBOT_DELIVERY_ENABLED` and `FILINGS_DELIVERY_V2_ENABLED` are enabled; either can
-prevent new coordinator work when false. Neither flag stops ingestion or cancels
+qualification and normal main-push acceptance preceded the rename.
+See [delivery evidence and setup](CICD_DELIVERY.md). Both
+`FINBOT_DELIVERY_ENABLED` and `FILINGS_DELIVERY_V2_ENABLED` are true. Either switch alone can block new coordinator work. Neither flag stops ingestion or cancels
 an active handoff. Fresh setup payloads default off and are not routine inputs.
 
-Push a change to main and watch `CI`:
+For routine delivery, push a change to main and watch `CI`.
 
 1. Credential-free application/CDK/workflow checks build and exercise one ARM64 image.
 2. `infra.yml`, the only production coordinator, transfers that exact run/attempt's
@@ -1012,7 +1014,7 @@ These are dated observations, **not a fresh live inspection**.
 
 ### Cutoff and configuration rollout (2026-10-12 UTC)
 
-ADRs 014–015 were deployed via [run 38199947638](https://github.com/ilancooke/finbot-filings/actions/runs/38199947638).
+ADRs 014–015 were deployed via [run 38199947638](https://github.com/ilancooke/finbot-discovery/actions/runs/38199947638).
 CDK/GitHub baseline is revision 16; active revision 17 was verified healthy with
 cutoff `2026-10-06T04:00:00Z`, matching image, non-stale calendar and resumed SEC
 polling. Automatic delivery is enabled. No acquisition reset was performed.
@@ -1024,10 +1026,10 @@ reset completed **2026-10-11 UTC (October 11 locally)** under ADR 013.
 
 | Evidence | Recorded result |
 | --- | --- |
-| Application validation | [CI 38154317521](https://github.com/ilancooke/finbot-filings/actions/runs/38154317521) passed; local application 648 passed/8 offline-gated skips, CDK 29 passed, ARM64 container 8 passed; template lint had no errors and guard passed |
+| Application validation | [CI 38154317521](https://github.com/ilancooke/finbot-discovery/actions/runs/38154317521) passed; local application 648 passed/8 offline-gated skips, CDK 29 passed, ARM64 container 8 passed; template lint had no errors and guard passed |
 | New image | `sha256:b586350bfa6012b050c13066c7deba7a8550ad58da86342f9672b68f52a5ee2a`; ARM64; scan retained the previously accepted zlib finding |
 | Staged infrastructure | CDK baseline 12, compatible image and `2026-10-09T04:00:00Z` cutoff; runtime staged at zero before deletion |
-| Activation | [Run 38155193152](https://github.com/ilancooke/finbot-filings/actions/runs/38155193152) succeeded from `111f1a3635a849e0242ddcca6bd283ff3e78bbf8`; application revision 13, service `1/1/0`, COMPLETED/HEALTHY, exact digest/cutoff verified |
+| Activation | [Run 38155193152](https://github.com/ilancooke/finbot-discovery/actions/runs/38155193152) succeeded from `111f1a3635a849e0242ddcca6bd283ff3e78bbf8`; application revision 13, service `1/1/0`, COMPLETED/HEALTHY, exact digest/cutoff verified |
 | Reset inventory | 112,433 S3 object versions/delete markers, 3,120 Filings rows, 113,204 Artifacts rows, zero Calendar satisfaction rows; 14 historical failed-work messages |
 | Empty-state verification | All S3 versions/delete markers, Filings/Artifacts rows, Calendar satisfaction rows and visible/in-flight/delayed failed-work messages verified zero before restart |
 | Preserved configuration | Exact strong-read comparison retained all 50 Companies and 48 non-satisfaction Calendar records |
@@ -1061,7 +1063,7 @@ and filtering activation are complete. Last checkpoint: **2026-10-11 UTC
 
 | Evidence | Recorded result |
 | --- | --- |
-| Filtering activation | [Run 38102021956](https://github.com/ilancooke/finbot-filings/actions/runs/38102021956), completed `2026-10-11T01:36:57Z`; release-script commit `e07bd6fe17c43d2b8538d826bd9d2208d8ae629f` |
+| Filtering activation | [Run 38102021956](https://github.com/ilancooke/finbot-discovery/actions/runs/38102021956), completed `2026-10-11T01:36:57Z`; release-script commit `e07bd6fe17c43d2b8538d826bd9d2208d8ae629f` |
 | Application | Filtering source `182f456bf5586389dc925e4b1289ba3d3534df2c`; digest `sha256:b98313062d1b5edff55f3cd3fa19ea43ab62f9bb07dc8e655ba47e0b9d735c3d` |
 | Service | Application revision 10, CDK/GitHub baseline 8, `1/1/0`, COMPLETED/HEALTHY ARM64, fixed cutoff |
 | Recovery | 759 before-cutoff skips/no warnings/errors; observed pending ENUMERATE/ACQUIRE/PUBLISH counts zero; strong sample skips/four original terminal bundles preserved |
@@ -1129,7 +1131,7 @@ schema migration or infrastructure change is required for the helper.
 
    ```bash
    .venv/bin/python scripts/recover_earnings_attachments.py --profile default \
-     --manifest /private/tmp/finbot-earnings-recovery-NEW-ID.json
+     --manifest /private/tmp/finbot-discovery-attachments-NEW-ID.json
    ```
 
    Review the four `additions`, selection reasons, canonical parents and pinned
@@ -1140,7 +1142,7 @@ schema migration or infrastructure change is required for the helper.
 
    ```bash
    .venv/bin/python scripts/recover_earnings_attachments.py --profile default \
-     --manifest /private/tmp/finbot-earnings-recovery-NEW-ID.json --execute
+     --manifest /private/tmp/finbot-discovery-attachments-NEW-ID.json --execute
    ```
 
    Execution re-fetches SEC evidence and strong canonical records, rejects changes

@@ -1,5 +1,9 @@
 # GitHub delivery installation
 
+The active repository is `ilancooke/finbot-discovery`. Both delivery switches
+were restored during the [identity migration](../../docs/REPOSITORY_RENAME.md). The stack
+names and `FILINGS_DELIVERY_V2_ENABLED` variable retain their original names.
+
 The package-owned delivery access and protected environments are installed.
 See [CICD_DELIVERY](../../docs/CICD_DELIVERY.md) for current activation status.
 Routine delivery, when enabled, is **push main and watch CI**. Infrastructure/mixed

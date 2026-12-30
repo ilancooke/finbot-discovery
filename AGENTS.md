@@ -1,4 +1,12 @@
-### AWS implementation guidance
+# finbot-discovery
+
+This repository owns SEC discovery, acquisition and publication of complete
+`FilingReady` snapshots. `finbot-evidence` owns downstream EPS extraction.
+Keep the distribution `finbot-filings`, imports under `finbot_ingestion` and
+deployed resource names stable. Use [README.md](README.md) for offline checks
+and [docs/BACKLOG.md](docs/BACKLOG.md) for open work.
+
+## AWS implementation guidance
 
 When working with AWS services:
 

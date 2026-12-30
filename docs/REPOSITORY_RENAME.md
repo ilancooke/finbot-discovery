@@ -1,15 +1,20 @@
-# Filings to discovery · operator preparation
+# Filings to discovery · operator runbook
 
-Steps 1.5 and 1.6 were rehearsed offline. The active repository remains `ilancooke/finbot-filings`.
+GitHub and the checkout now use `ilancooke/finbot-discovery`. Both pins have changed.
+**Migration complete · 2026-12-29.** Both delivery switches are enabled and the
+merge freeze has ended. The [controlled delivery](CICD_DELIVERY.md) required
+no runtime change. Use [DEPLOYMENT.md](DEPLOYMENT.md) for routine releases.
+The steps below record the completed migration. Do not repeat preparation,
+trust updates, qualification or authorization installation.
 Keep the Python distribution, resource names, release journal, event payloads and
 runtime configuration stable. The ordinary pipeline rejects IAM trust changes.
 Do not push a trust change to enabled delivery or replay the phase-0 installer.
 
 ## Two pins and one live identity
 
-During the reviewed cutover change `REPOSITORY = FILINGS` to
-`REPOSITORY = DISCOVERY` in `scripts/delivery_core.py` and change only
-`/finbot-filings@` to `/finbot-discovery@` in the production subject in
+The cutover changed `REPOSITORY = FILINGS` to
+`REPOSITORY = DISCOVERY` in `scripts/delivery_core.py` and replaced only
+`/finbot-filings@` with `/finbot-discovery@` in the production subject in
 `infra/cdk/config.prod.json`. Confirm the observed immutable GitHub subject
 and repository ID first. Stop if either differs from the expected identity.
 The access stack derives its two environment subjects from that same configuration.
@@ -22,14 +27,14 @@ verified receipt and match its manifest and digest. Rollback must reference
 the same release. Ordinary reuse must preserve the baseline digest.
 Drain existing candidates before switching identity. Do not replay old candidates.
 
-## Before the GitHub rename
+## Pre-rename checklist and captured inputs
 
 - Check name availability, repository ID, branch and environment protections,
   current main CI, service health and the latest verified receipt. Preserve
   uncommitted work. Schedule a merge freeze, close both delivery flags and
   drain outstanding jobs before cutover. Record their original values.
 - Verify independent operator access for both stack updates and recovery.
-  Confirm that the runtime stack executor can perform the exact trust update.
+  The installed runtime executor denies trust updates. Resolve this separately before changing AWS.
   Review any missing permissions separately. Never expand pipeline permissions
   as a shortcut.
 - Capture private copies of the original runtime and delivery-access templates,
@@ -85,6 +90,77 @@ documents, bindings, stack identities, snapshot, receipt and pointer ETag.
 Prepare also checks that no application changes await delivery and rechecks
 the original provider migration. If preparation fails, resolve the cause
 before cutover and prepare in a new directory.
+
+### AWS trust migration
+
+Completed for discovery on 2026-12-29. All three trusts match the new identity,
+the original executor is restored and baseline verification passed. Do not repeat
+the migration. The procedure below records the approved path for recovery.
+
+The access stack has no service role. Leave it that way. The runtime stack
+uses `finbot-filings-infrastructure-executor`, which explicitly denies
+`iam:UpdateAssumeRolePolicy`. CloudFormation [retains the supplied role for
+future operations](https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_CreateChangeSet.html).
+Omitting the role on the next update will not restore the old one. Never use
+the bootstrap administrator or change the pipeline's policies.
+
+**Prove restoration first, in isolation.** Request approval for a disposable
+`finbot-discovery-rename-probe` stack in the target region and two temporary
+CloudFormation service roles suffixed `-a` and `-b`. Check for name collisions.
+Use the independent operator. Trust only CloudFormation for the probe in the
+current account. Give neither role workload permissions. Limit operator
+PassRole for this test to those roles and CloudFormation. Record stack IDs,
+request tokens, change set IDs and role ARNs privately.
+
+1. Create the probe with role A and one `AWS::CloudFormation::WaitConditionHandle`
+   named `Probe` with no properties. Do not use or log its URL.
+2. Review and execute an UPDATE change set specifying B, adding only
+   `Outputs.RenamePending = {"Value":"yes"}` without an export. Confirm
+   UPDATE_COMPLETE, role B and unchanged resource identity.
+3. Repeat with A and the original template. Check UPDATE_COMPLETE, role A,
+   original template and no output. For both updates check the submitted role,
+   exact change set template and zero resource changes. A failed or empty
+   non-executable change set fails the rehearsal. Never add workload changes
+   to force an update.
+4. Delete only the disposable stack and its roles after stack deletion completes.
+   Record results and any cleanup failure. Stop here for production review.
+
+**Production review, separate from the probe.** Verify the independent operator
+can pass both runtime executors and recover the stack. Prepare a dedicated
+temporary maintenance role trusted only by CloudFormation for the exact runtime
+stack and account. Scope trust-policy writes to the captured physical ARN of
+`ReleaseRoleCAEFCF19`, with the four IAM role reads (`GetRole`, `GetRolePolicy`, `ListRolePolicies`,
+`ListAttachedRolePolicies`) on that role and the runtime task and execution roles.
+Allow `ecs:DescribeClusters` on the exact cluster and `ecs:DescribeServices` on
+the exact service. The first attempt rolled back when CloudFormation could not
+resolve the cluster ARN in the unchanged release policy. The approved retry
+added these dependency reads without widening writes. Verify the IAM resource
+handler requirements and session context before installation. Reject wider
+writes, unrelated stack operations and concurrent changes. Review permissions,
+current templates, plan digest, live trusts and rollback before execution.
+
+| Order | Stack and executor | Only acceptable change |
+| --- | --- | --- |
+| 1 | `finbot-filings-delivery-access`, independent operator, omit RoleARN | In-place trust changes for `PlanDAF4E53A` and `InfrastructureE3CED866` |
+| 2 | `finbot-prod-runtime`, temporary maintenance role | In-place trust change for `ReleaseRoleCAEFCF19` plus the non-exported probe output `RenamePending` |
+| 3 | Same runtime stack, explicitly pass the captured original executor | Remove only `RenamePending`. Require zero resource changes and the exact final discovery template |
+
+For each change set verify the stack ID, complete template, previous parameters,
+capabilities and all change pages before execution. Reject replacement, tag,
+policy or workload changes. Wait for completion, read back the stack role,
+template, physical IDs, outputs and effective trusts before proceeding. Keep the
+temporary role available until the original executor is confirmed. Remove it
+after approved cleanup. Never accept the intermediate template as a baseline.
+
+**On interruption**, inspect actual stack state and executor even after automatic
+rollback. If only the marker remains, complete the reviewed restoration with
+the original executor. If the temporary executor remains without a marker,
+use the rehearsed output-only addition under the original executor and remove
+the marker under that same executor. If reversing the trust, target the saved
+filings template with the marker under maintenance, then remove the marker
+under the original executor. Reverse access last. If a stack is unstable or
+restoration cannot be verified, keep delivery closed and resolve the stack
+incident before touching receipts or bindings.
 
 ### After the rename and approved trust updates
 

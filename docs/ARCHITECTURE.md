@@ -16,7 +16,7 @@ and [BACKLOG](BACKLOG.md) for open work. Historical plans are recoverable in Git
 
 ## Scope and ownership
 
-The repository/distribution is `finbot-filings`; the installed Python namespace
+The repository is `finbot-discovery`. The distribution remains `finbot-filings` and the Python namespace
 is `finbot_ingestion`. It discovers SEC filings, selects relevant documents,
 preserves original response-content bytes in S3, records durable facts in
 DynamoDB and publishes metadata-only `FilingReady` events through SNS.
@@ -170,7 +170,7 @@ The original HTML's image references retain document association and page order.
 
 FilingReady 1.0 fields and immutable storage layout remain unchanged. Consumers
 must handle supporting rasters separately from standalone document limits.
-`finbot-earnings` uses bounded image inputs and keeps visual evidence subject to
+`finbot-evidence` uses bounded image inputs and keeps visual evidence subject to
 human review; `finbot-filing-evals` renders verified local raster bytes with no
 external fetches. Deploy compatible consumers before activating acquisition.
 Older consumers reject images, so they are not compatible rollback targets for
@@ -649,8 +649,8 @@ provider readiness; no inbound health API is exposed.
 CDK owns retained state and a stopped-by-default ARM64 runtime. The installed
 delivery pipeline uses one coordinator for tested images, private production
 planning, infrastructure approval, deployment and rollback. Automatic application
-delivery is enabled following actual restricted-role qualification. Successful
-main CI transfers its exact tested image; protected planning compares actual templates/state and
+delivery resumed after the [repository rename](REPOSITORY_RENAME.md).
+Successful main CI transfers its exact tested image; protected planning compares actual templates/state and
 resolves the current baseline output from CloudFormation. The routine application
 identity retains its scoped ECS/ECR handoff authority. A separate reviewed identity
 uses an explicit constrained CloudFormation executor for supported state/runtime

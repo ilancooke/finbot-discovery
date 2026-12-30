@@ -1,6 +1,6 @@
 # FilingReady 1.0
 
-`finbot-filings` publishes one `filing.ready` notification after every selected
+`finbot-discovery` publishes one `filing.ready` notification after every selected
 file in a filing is stored. Consumers process the listed files together.
 This replaces per-document `ArtifactReady`. The producer topic is
 `<prefix>-<environment>-filing-ready` (`finbot-prod-filing-ready` in production).

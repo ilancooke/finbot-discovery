@@ -135,7 +135,7 @@ owner-reviewed-main authorization, preserving configuration and business history
 ## Verified installation and application acceptance — 2026-12-28
 
 Implementation `1e9a2daf6f5e35c641fb74d3acb231989d0f3ae6` passed
-[hosted CI 52321901920](https://github.com/ilancooke/finbot-filings/actions/runs/52321901920)
+[hosted CI 52321901920](https://github.com/ilancooke/finbot-discovery/actions/runs/52321901920)
 with both delivery flags closed and delivery skipped. Only the three filings App
 rules were removed. Main-only/no-bypass controls, exact infrastructure owner and
 immutable OIDC were preserved. Fresh policy/proof and identical three-environment
@@ -144,7 +144,7 @@ No IAM grants, runtime settings, count, baseline receipt or pointer changed duri
 installation. Original qualification/provider evidence remains pinned and intact.
 
 Harmless source-description commit `244d1627830ba2d62bedf47ec340bd4062835d6e` passed
-[ordinary main-push run 52323555698](https://github.com/ilancooke/finbot-filings/actions/runs/52323555698):
+[ordinary main-push run 52323555698](https://github.com/ilancooke/finbot-discovery/actions/runs/52323555698):
 validate, publish, prepare and apply all succeeded without App/manual application
 approval. The immutable candidate selected `application / tested_image_only`.
 Receipt `244d1627830ba2d62bedf47ec340bd4062835d6e-52323555698-1` verifies task revision 45,
@@ -152,9 +152,9 @@ exact tested image digest `sha256:6ba164d545a376a387bc1238e9df7f540bf253cbedcc49
 one healthy running task and no pending task. Original templates, resources,
 permissions, runtime configuration and intended count were independently preserved.
 
-This documentation-only update exercises the no-op route. The workspace
-`CICD_SIMPLIFICATION_STEP6.md` records its final observed run, unchanged runtime/
-receipt/pointer and drained-job checks. Private evidence is under workspace
+The [documentation-only run 52326297137](https://github.com/ilancooke/finbot-discovery/actions/runs/52326297137)
+verified the no-op route. The workspace closeout summarizes acceptance; unchanged
+runtime/receipt/pointer and drained-job evidence remain private under workspace
 `data/operations/cicd/simplification/step6/`; do not publish private plans or bindings.
 No replay, test message, paid/provider diagnostic, live rollback or App/AWS deletion
 was used for acceptance. The App/host was retained at that acceptance checkpoint
