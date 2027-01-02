@@ -119,3 +119,35 @@ def test_foreign_report_candidates_are_parsed_with_original_identity(payload, fo
     filing = filings[-1]
     assert filing.form_type == form and filing.accession_number == '0000320193-26-000001'
     assert filing.filed_at == datetime(2026, 10, 1, 20, tzinfo=timezone.utc)
+
+
+def test_history_reads_only_overlapping_older_lists(payload):
+    from copy import deepcopy
+    from tests.support.sec_transport import Response, make
+    older = {name: [values[0]] for name, values in payload["filings"]["recent"].items()}
+    older.update(accessionNumber=["0000320193-26-000900"], form=["8-K"], acceptanceDateTime=["2026-07-20T20:00:00.000Z"])
+    older["items"] = ["2.02,9.01"]
+    main = deepcopy(payload)
+    main["filings"]["files"] = [
+        {"name": "CIK0000320193-submissions-001.json", "filingFrom": "2026-06-01", "filingTo": "2026-08-01"},
+        {"name": "CIK0000320193-submissions-002.json", "filingFrom": "2020-01-01", "filingTo": "2026-05-31"}]
+    client, session, _ = make([Response(json.dumps(value).encode()) for value in (main, older)])
+    found = client.get_filing_history(COMPANY, start=datetime(2026, 7, 1, tzinfo=timezone.utc),
+        end=datetime(2026, 9, 1, tzinfo=timezone.utc), discovered_at=NOW)
+    assert [(o.filing.accession_number, o.sec_items.items) for o in found] == [("0000320193-26-000900", ("2.02", "9.01"))]
+    assert [call[1].rsplit("/", 1)[1] for call in session.calls] == [
+        "CIK0000320193.json", "CIK0000320193-submissions-001.json"]
+
+
+@pytest.mark.parametrize("page", [
+    {"name": "https://evil.test/x.json", "filingFrom": "2026-06-01", "filingTo": "2026-08-01"},
+    {"name": "CIK0000999999-submissions-001.json", "filingFrom": "2026-06-01", "filingTo": "2026-08-01"},
+    {"name": "CIK0000320193-submissions-001.json", "filingFrom": "soon", "filingTo": "2026-08-01"}])
+def test_history_rejects_unexpected_older_lists(payload, page):
+    from tests.support.sec_transport import Response, make
+    payload["filings"]["files"] = [page]
+    client, session, _ = make([Response(json.dumps(payload).encode())])
+    with pytest.raises(SECDataError):
+        client.get_filing_history(COMPANY, start=datetime(2026, 7, 1, tzinfo=timezone.utc),
+            end=datetime(2026, 9, 1, tzinfo=timezone.utc), discovered_at=NOW)
+    assert len(session.calls) == 1

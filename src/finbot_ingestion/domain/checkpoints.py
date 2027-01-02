@@ -33,6 +33,8 @@ class ProcessingCheckpoint:
     selection_reason: str | None = None
     selection_checked_at: datetime | None = None
     source_retry: SourceRetry | None = None
+    # Set only by the operator backfill. The service never acts on these rows.
+    backfilled_at: datetime | None = None
 
     def __post_init__(self) -> None:
         if self.source_retry is not None and not isinstance(self.source_retry, SourceRetry):
@@ -40,7 +42,7 @@ class ProcessingCheckpoint:
         for name in STAGE_COUNTERS.values():
             if type(getattr(self, name)) is not int or getattr(self, name) < 0:
                 raise ValueError(f"{name} must be a nonnegative integer")
-        for name in ("failure_at", "terminal_at", "dead_lettered_at", "selection_checked_at"):
+        for name in ("failure_at", "terminal_at", "dead_lettered_at", "selection_checked_at", "backfilled_at"):
             value = getattr(self, name)
             if value is not None:
                 object.__setattr__(self, name, utc_datetime(value, name))
@@ -81,6 +83,9 @@ class ProcessingCheckpoint:
                     or not isinstance(self.selection_reason, str)
                     or not re.fullmatch(r"[a-z0-9_]{1,100}", self.selection_reason)):
                 raise ValueError("selection checkpoint requires a policy, decision, reason and timestamp")
+
+        if self.backfilled_at is not None and (self.failure_at is not None or self.selection_decision != "SELECT"):
+            raise ValueError("backfilled rows are complete selected records")
 
     def failures(self, stage: str) -> int:
         return getattr(self, STAGE_COUNTERS[stage])
@@ -151,6 +156,9 @@ class FilingCheckpoint(ProcessingCheckpoint):
             raise ValueError("error fields must be recorded together")
         if self.last_error is not None and (not isinstance(self.last_error, str) or not self.last_error):
             raise ValueError("last_error must be a nonempty string")
+        if self.backfilled_at is not None and (
+                self.enumeration_completed_at is None or self.selected_artifact_ids is not None):
+            raise ValueError("backfilled filings are enumerated and never announced")
         if self.selected_artifact_ids is not None:
             from .identity import artifact_identity
             ids = tuple(self.selected_artifact_ids)

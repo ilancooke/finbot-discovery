@@ -1,5 +1,6 @@
 """Official SEC URL construction adapted from the legacy discovery module."""
 
+import re
 from urllib.parse import quote
 
 from finbot_ingestion.domain.identity import (
@@ -13,6 +14,13 @@ ARCHIVES_BASE_URL = "https://www.sec.gov/Archives/edgar/data"
 
 def company_submissions_url(cik: str | int) -> str:
     return f"https://data.sec.gov/submissions/CIK{normalize_cik(cik)}.json"
+
+
+def older_submissions_url(cik: str | int, name: str) -> str:
+    """An older page named by this company's own submissions response."""
+    if not isinstance(name, str) or not re.fullmatch(rf"CIK{normalize_cik(cik)}-submissions-[0-9]{{3}}\.json", name):
+        raise ValueError("unexpected SEC submissions page name")
+    return f"https://data.sec.gov/submissions/{name}"
 
 
 def accession_directory_url(cik: str | int, accession_number: str) -> str:

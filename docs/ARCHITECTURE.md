@@ -31,7 +31,7 @@ repeat or interrupted loads resume per record. This does not change runtime tabl
 ownership, discovery or package contracts. See the company-universe runbook.
 
 Document interpretation, financial extraction, features, consumer queues and
-portfolio/trading decisions belong downstream. Historical backfill tooling,
+portfolio/trading decisions belong downstream. Automatic historical backfill,
 Company Facts, global EDGAR feeds, RAG, multiple ingestion tasks and distributed
 rate limiting are outside the current service. This cloud producer does not use
 the workspace's local Parquet/catalog pipeline or `FINBOT_DATA_ROOT`.
@@ -54,7 +54,7 @@ flowchart LR
 ## Filing admission and document selection
 
 `selection/policy.py` and `selection/six_k.py` implement deterministic
-`earnings-acquisition-v4` routing.
+`earnings-acquisition-v5` routing.
 `LIVE_INGESTION_START_AT` defaults to **2026-10-06T04:00:00Z**, inclusive, using
 SEC acceptance time (October 6 midnight in America/New_York). It is a fixed saved
 configuration value shared by restarts, deployments and newly enabled companies.
@@ -67,6 +67,7 @@ reset/widen the cutoff to perform backfill.
 | `10-Q`, `10-K`, and their `/A` amendments | Retain the primary financial report |
 | `6-K`, `6-K/A` | Acquire primary and all substantive exhibits for downstream model interpretation |
 | Selected earnings 8-K | Retain primary plus identified earnings releases and financial supplements in HTML/text/PDF |
+| Selected earnings 8-K with no recognized release | Also retain every EX-99 document in HTML/text/PDF as `unidentified_exhibit`, including presentations |
 | 6-K presentations and non-99 exhibits | Retain without topic/role classification |
 | Standalone graphics/logos, duplicate submission bundles, XBRL/cover metadata, auxiliary files | Exclude; retain referenced content images |
 | Missing/conflicting item evidence or ambiguous exhibit role | Record an unresolved diagnostic; never assume relevance or irrelevance |
@@ -74,8 +75,8 @@ reset/widen the cutoff to perform backfill.
 The submissions parser returns all eight supported forms without a count cutoff;
 admission happens separately. Identical accession duplicates collapse. Conflicts,
 invalid relevant rows and invalid acceptance timestamps reject the response rather
-than allowing a caller to checkpoint it as complete. Historical submissions-file
-traversal is deferred; downtime recovery is limited to filings still present in
+than allowing a caller to checkpoint it as complete. Only the
+[release backfill](RELEASE_BACKFILL.md) reads SEC's older submissions files; downtime recovery is limited to filings still present in
 the recent response and already durable pending work.
 
 Package discovery reconciles the HTML document table with directory JSON and
@@ -118,6 +119,13 @@ remain unresolved. Presentation/deck/slide descriptions retain precedence: a
 presentation alone is excluded; a presentation combined with a selected financial
 role remains unresolved and is skipped. Decision reasons remain `earnings_release`
 and `financial_supplement`, including selected financial statements.
+
+If no exhibit has the `earnings_release` role after these rules, every remaining
+EX-99 document is selected with reason `unidentified_exhibit`. This includes
+presentations and unresolved exhibits. Companies name releases freely, such as
+"Letter to Shareholders", so consumers decide what these documents are. Their
+images are not acquired, because a slide deck can exceed the image bounds and fail
+the filing. A recognized release leaves all other decisions unchanged.
 
 Missing submissions items may be resolved from index metadata or structural primary
 headings. Primary routing inspection is bounded to **4 MiB**; unsupported/larger
@@ -355,7 +363,15 @@ retries never move it. Pending keys change in the same write as durable progress
 | Stored, unpublished artifact | `PUBLISH` |
 | Terminal failure, send not checkpointed | `DEAD_LETTER` |
 | Published/completed or dead-letter checkpointed | None |
+| `backfilled_at` present | None |
 | Selection `EXCLUDE` / `UNRESOLVED`, without terminal obligations | None |
+
+`backfilled_at` marks a filing or artifact stored by the
+[release backfill](RELEASE_BACKFILL.md). Backfilled artifacts are stored and have no
+`published_at`. Backfilled filings are enumerated and have no `selected_artifact_ids`.
+Validation rejects any write that would announce them, and workers skip them. An
+earnings 8-K acquired live can also have backfilled artifacts outside its announced
+membership.
 
 Processing checkpoints add `selection_policy`, `selection_decision`
 (`SELECT`/`EXCLUDE`/`UNRESOLVED`), `selection_reason` and `selection_checked_at`

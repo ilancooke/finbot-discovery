@@ -15,6 +15,8 @@ PENDING_INDEX = "PendingFilingEnumeration"
 
 
 def work_kind(progress):
+    if progress.backfilled_at is not None:
+        return None
     if progress.terminal_at is not None:
         return "DEAD_LETTER" if progress.pending_dead_letter else None
     if progress.selection_blocked:
@@ -45,6 +47,13 @@ class DynamoDBFilingRepository(DynamoDBRepository):
         item = {**record(filing), "revision": 0, "retry_count": 0,
                 "pending_work_kind": "ENUMERATE",
                 "pending_work_sort": pending_sort(filing.discovered_at, filing.accession_number)}
+        return await self._create(item, self._validate, assert_same_filing)
+
+    async def create_backfilled(self, filing: Filing, progress: FilingCheckpoint) -> bool:
+        """Insert a finished historical filing that is never pending or announced."""
+        if progress.backfilled_at is None or progress.accession_number != filing.accession_number:
+            raise ValueError("creation requires this filing's backfill checkpoint")
+        item = {**record(progress), **record(filing), "revision": 0}
         return await self._create(item, self._validate, assert_same_filing)
 
     async def get(self, accession_number: str) -> Filing | None:

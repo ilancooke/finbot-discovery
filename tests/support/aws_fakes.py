@@ -62,6 +62,9 @@ class MemoryAWS:
                 assert params["ConsistentRead"] is True
                 item = rows.get(self.key(table, decode(params["Key"])))
                 return {} if item is None else {"Item": encode(deepcopy(item))}
+            if operation == "Scan":
+                assert params["ConsistentRead"] is True
+                return {"Items": [encode(deepcopy(row)) for row in rows.values()]}
             if operation in ("PutItem", "UpdateItem"):
                 proposed = decode(params.get("Item", params.get("Key")))
                 key = self.key(table, proposed)

@@ -10,14 +10,16 @@ from bs4 import BeautifulSoup, Comment, NavigableString, Tag
 from finbot_ingestion.config import ConfigurationError
 from finbot_ingestion.domain.validation import utc_datetime
 
-POLICY_VERSION = "earnings-acquisition-v4"
-# Domestic routing is unchanged. Only already affirmative work may upgrade;
-# historical blocked work still needs an explicit operator operation.
+POLICY_VERSION = "earnings-acquisition-v5"
+# Only already affirmative work may upgrade; historical blocked work still
+# needs an explicit operator operation.
 POLICY_UPGRADES = frozenset({("earnings-acquisition-v1", "earnings-acquisition-v2"),
     ("earnings-acquisition-v1", "earnings-acquisition-v3"),
     ("earnings-acquisition-v2", "earnings-acquisition-v3"),
     ("earnings-acquisition-v1", POLICY_VERSION), ("earnings-acquisition-v2", POLICY_VERSION),
-    ("earnings-acquisition-v3", POLICY_VERSION)})
+    ("earnings-acquisition-v3", POLICY_VERSION), ("earnings-acquisition-v4", POLICY_VERSION)})
+# Stored because nothing in the filing was recognized as its earnings release.
+UNIDENTIFIED_EXHIBIT = "unidentified_exhibit"
 DEFAULT_LIVE_START = "2026-10-06T04:00:00Z"
 MAX_ROUTING_PARSE_BYTES = 4 * 1024 * 1024
 PERIODIC_FORMS = frozenset({"10-Q", "10-Q/A", "10-K", "10-K/A"})
@@ -234,6 +236,20 @@ def document_decision(filing, package, document, *, references=None):
     if not re.fullmatch(r"EX-99(?:\.\d+)?", kind):
         return Decision("EXCLUDE", "unrelated_exhibit")
     return Decision("UNRESOLVED", "unresolved_exhibit_role")
+
+
+def include_unidentified_exhibits(package, decisions):
+    """Keep every EX-99 document of an earnings 8-K with no recognized release.
+
+    Companies name releases freely ("Letter to Shareholders"). Readers downstream
+    decide what these are, so their own reason never claims a recognized release.
+    """
+    if any(d.selected and d.reason == "earnings_release" for d in decisions.values()):
+        return decisions
+    return {**decisions, **{d.filename: Decision("SELECT", UNIDENTIFIED_EXHIBIT) for d in package.documents
+        if not decisions[d.filename].selected
+        and PurePosixPath(d.filename).suffix.lower() in DOCUMENT_SUFFIXES
+        and re.fullmatch(r"EX-99(?:\.\d+)?", (d.document_type or "").upper())}}
 
 
 def image_only_html(content):

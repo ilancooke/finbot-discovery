@@ -4,7 +4,7 @@ No ticker lookup, requests, history traversal, persistence, or count cutoff.
 """
 
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from finbot_ingestion.domain import Company, Filing
@@ -91,6 +91,22 @@ def parse_company_submissions(
     if not isinstance(filings, Mapping) or not isinstance(filings.get("recent"), Mapping):
         raise SECDataError("SEC submissions response is missing filings.recent")
     return parse_filing_arrays(company, filings["recent"], discovered_at=discovered_at)
+
+
+def older_pages(payload, start, end):
+    """Names of older filing lists that can hold filings accepted in [start, end].
+
+    SEC lists filing dates, which can trail acceptance across a weekend or holiday.
+    """
+    try:
+        found = []
+        for page in payload["filings"].get("files") or []:
+            first, last = date.fromisoformat(page["filingFrom"]), date.fromisoformat(page["filingTo"])
+            if first <= (end + timedelta(days=7)).date() and last >= (start - timedelta(days=1)).date():
+                found.append(page["name"])
+        return found
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        raise SECDataError("invalid SEC list of older submissions") from exc
 
 
 def parse_company_submissions_with_evidence(company, payload, *, discovered_at):

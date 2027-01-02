@@ -10,7 +10,7 @@ from finbot_ingestion.domain.checkpoints import ArtifactCheckpoint
 from finbot_ingestion.sec.filing_index import FilingIndex, PackageDocument, parse_filing_index
 from finbot_ingestion.sec.urls import document_url, filing_index_url
 from finbot_ingestion.selection.policy import (AcquisitionPolicy, Decision, document_decision,
-    primary_exhibits, primary_items, image_only_html, ExhibitEvidence, MAX_ROUTING_PARSE_BYTES, POLICY_VERSION)
+    include_unidentified_exhibits, primary_exhibits, primary_items, image_only_html, ExhibitEvidence, MAX_ROUTING_PARSE_BYTES, POLICY_VERSION)
 
 CUT = datetime(2026, 10, 6, 4, tzinfo=timezone.utc)
 ACC = "0001418135-26-000048"
@@ -291,3 +291,38 @@ def test_external_or_other_accession_link_and_oversized_primary_supply_no_role()
     <a href="../another/release.htm">Financial statements</a></p>'''
     assert primary_exhibits(FILING, content) == ExhibitEvidence({})
     assert primary_exhibits(FILING, b'x' * (MAX_ROUTING_PARSE_BYTES + 1)) == ExhibitEvidence({})
+
+
+def decide(rows, content=b'<p>Item 2.02 Results</p><p>Exhibit 99.1.</p>'):
+    parsed = package([('primary.htm', '8-K', 'Primary'), *rows])
+    refs = primary_exhibits(FILING, content)
+    decisions = {d.filename: document_decision(FILING, parsed, d, references=refs) for d in parsed.documents}
+    return decisions, include_unidentified_exhibits(parsed, decisions)
+
+
+# Exhibit names from October 2026 filings whose releases were missed.
+@pytest.mark.parametrize('description', [
+    'Shareholder Letter, dated November 5, 2026', 'Letter to Shareholders dated October 20, 2026',
+    'Tesla, Inc. Third Quarter Update, dated October 21, 2026.', 'Earnings Presentation, dated October 29, 2026',
+    'EX-99.1',
+])
+def test_exhibits_are_kept_when_no_release_is_recognized(description):
+    before, after = decide([('a.htm', 'EX-99.1', description), ('chart.jpg', 'GRAPHIC', 'Chart'),
+                            ('agreement.htm', 'EX-10.1', 'Credit agreement'), ('data.xsd', 'EX-101.SCH', 'Schema')])
+    assert not before['a.htm'].selected
+    assert after['a.htm'] == Decision('SELECT', 'unidentified_exhibit')
+    assert {name for name, d in after.items() if d.selected} == {'primary.htm', 'a.htm'}
+
+
+def test_supplement_alone_is_not_a_release():
+    _, after = decide([('letter.htm', 'EX-99.1', 'Investor Release issued November 4'),
+                       ('extra.pdf', 'EX-99.2', 'Supplemental financial data')])
+    assert after['extra.pdf'] == Decision('SELECT', 'financial_supplement')
+    assert after['letter.htm'] == Decision('SELECT', 'unidentified_exhibit')
+
+
+def test_recognized_release_leaves_every_other_decision_unchanged():
+    before, after = decide([('release.htm', 'EX-99.1', 'Press release'), ('deck.htm', 'EX-99.2', 'Earnings presentation'),
+                            ('other.htm', 'EX-99.3', 'Hyperlinked PDF')])
+    assert before['release.htm'].reason == 'earnings_release'
+    assert after == before

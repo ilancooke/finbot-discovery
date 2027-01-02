@@ -78,6 +78,7 @@ One serialized HTTP attempt and reused session keep enforcement simple; slow
 downloads compete with discovery. This is not a global limiter for multiple tasks.
 Revisit for observed starvation, required multi-task execution or strict
 cross-process admission guarantees; do not add coordination speculatively.
+The operator backfill in [ADR 030](#adr-030) is a bounded exception.
 
 <a id="adr-007"></a>
 ## ADR 007 — Application and CDK in one repository
@@ -194,6 +195,9 @@ This narrows broad acquisition from the POC/migration. Removing implicit history
 does not require building backfill first. Plan the operation when historical
 coverage is requested; see DATA-003 in the workspace roadmap.
 
+Update (2027-01-01): [ADR 030](#adr-030) adds a release backfill with its own small
+request allowance. It is the only exception to the shared budget.
+
 <a id="adr-012"></a>
 ## ADR 012 — Select earnings releases and financial reports
 
@@ -241,6 +245,9 @@ Item 2.02 exhibit references; explicitly labelled financial statements and
 supplementary sales data also qualify. Evidence remains attachment-specific and
 presentation/conflicting-role exclusions remain in force. Exact matching rules
 are maintained in [ARCHITECTURE](ARCHITECTURE.md#filing-admission-and-document-selection).
+
+Update (2027-01-01): `earnings-acquisition-v5` keeps all EX-99 documents, including
+decks, when no release is recognized. See [ADR 030](#adr-030).
 
 Only affirmative v1 checkpoints may upgrade to v2 after re-evaluation; the first
 affirmative reason and processing facts are preserved. Blocked work requires an
@@ -705,3 +712,26 @@ contact SEC/Yahoo, send notifications or establish downstream financial correctn
 The singleton scheme still incurs downtime and is not formal distributed fencing.
 Forced runner termination can interrupt cleanup. Full details remain private, and
 installer/provider proof is a rollout requirement, not claimed from offline tests.
+
+<a id="adr-030"></a>
+## ADR 030 — Keep unidentified exhibits and backfill earlier releases
+
+**Accepted 2027-01-01.** Reports compare each release with the previous quarter's.
+Selection by wording missed every exhibit in 28 of 245 earnings 8-Ks from October and
+November 2026, because names such as "Letter to Shareholders" or "Third Quarter
+Update" do not match.
+
+When no release is recognized in an earnings 8-K, `earnings-acquisition-v5` keeps all
+its EX-99 documents as `unidentified_exhibit`. A downstream classifier reads them.
+Longer lists of phrases were rejected, because they would miss the next unusual name.
+The cost is an occasional stored deck. Blocked and completed filings are not
+reopened.
+
+The [release backfill](RELEASE_BACKFILL.md) stores the missed exhibits and one earlier
+quarter. It never publishes, because an old filing could start an unwanted paid
+report. Rows are marked `backfilled_at` instead of `published_at`, so history does not
+claim a notification that was never sent.
+
+It runs beside the service instead of stopping it, with at most 2 SEC requests a
+second. With the service's 5, the total stays under SEC's published limit of 10. This
+narrows ADR 006 and ADR 011 for this tool only. The live cutoff does not move.

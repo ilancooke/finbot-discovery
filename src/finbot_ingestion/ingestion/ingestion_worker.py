@@ -64,6 +64,8 @@ class IngestionWorker:
                 progress = await self.artifacts.get_checkpoint(artifact_id)
                 if artifact is None or progress is None:
                     raise RepositoryNotFound(artifact_id)
+                if progress.backfilled_at is not None:
+                    return Outcome.SKIPPED
                 if artifact.published_at is not None:
                     return Outcome.COMPLETE
                 if progress.terminal_at is not None:
@@ -147,6 +149,8 @@ class IngestionWorker:
                 progress = await self.filings.get_checkpoint(accession_number)
                 if filing is None or progress is None:
                     raise RepositoryNotFound(accession_number)
+                if progress.backfilled_at is not None:
+                    return Outcome.SKIPPED
                 if progress.terminal_at is not None:
                     return await self._send_dead_letter(self.filings, accession_number, filing, progress)
                 if progress.selection_blocked:
@@ -224,7 +228,7 @@ class IngestionWorker:
         progress = await self.filings.get_checkpoint(accession_number)
         if (progress is None or progress.enumeration_completed_at is None
                 or progress.selected_artifact_ids is not None or progress.selection_blocked
-                or progress.terminal_at is not None):
+                or progress.terminal_at is not None or progress.backfilled_at is not None):
             return
         if self.discovery.selection is not None:
             decisions = self.discovery._decisions.get(accession_number)

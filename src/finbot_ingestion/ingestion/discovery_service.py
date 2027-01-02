@@ -8,7 +8,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from finbot_ingestion.selection.policy import (POLICY_VERSION, POLICY_UPGRADES, Decision,
-    MAX_ROUTING_PARSE_BYTES, document_decision, primary_exhibits, primary_items)
+    MAX_ROUTING_PARSE_BYTES, UNIDENTIFIED_EXHIBIT, document_decision,
+    include_unidentified_exhibits, primary_exhibits, primary_items)
 from finbot_ingestion.selection.six_k import SIX_K_FORMS, select_six_k
 from finbot_ingestion.selection.legacy_six_k import inspection_candidates, select_six_k as legacy_six_k
 from finbot_ingestion.sec.errors import SECDocumentTooLarge
@@ -103,6 +104,8 @@ class DiscoveryService:
                 progress = await self.filings.get_checkpoint(accession_number)
                 if filing is None or progress is None:
                     raise RepositoryNotFound(accession_number)
+                if progress.backfilled_at is not None:
+                    return EnumerationResult(Outcome.SKIPPED)
                 if progress.terminal_at is not None:
                     return EnumerationResult(Outcome.TERMINAL)
                 if progress.selection_blocked:
@@ -195,6 +198,9 @@ class DiscoveryService:
         staged, total, images = {}, 0, set()
         for document in package.documents:
             if not decisions[document.filename].selected or not document.filename.lower().endswith((".htm", ".html", ".xhtml")):
+                continue
+            # A slide deck can exceed the image limits and would fail the filing.
+            if decisions[document.filename].reason == UNIDENTIFIED_EXHIBIT:
                 continue
             downloaded = available.get(document.filename)
             if downloaded is None:
@@ -316,6 +322,8 @@ class DiscoveryService:
         primary_decision = decisions[package.primary_document_name]
         if not primary_decision.selected:
             return Decision("UNRESOLVED", "unsupported_primary_document"), {}, None
+        if filing.form_type in {"8-K", "8-K/A"}:
+            decisions = include_unidentified_exhibits(package, decisions)
         return admission, decisions, primary
 
     def _remember(self, filing, decisions):
@@ -368,7 +376,9 @@ class DiscoveryService:
                     Decision("SELECT", "legacy_frozen_member"), policy_version=parent.selection_policy)
             return progress.selection_policy is None or (progress.selection_policy == parent.selection_policy
                 and progress.selection_decision == "SELECT")
-        if (progress.selection_policy == POLICY_VERSION and progress.selection_decision == "SELECT"
+        if ((progress.selection_policy == POLICY_VERSION
+                    or (progress.selection_policy, POLICY_VERSION) in POLICY_UPGRADES)
+                and progress.selection_decision == "SELECT"
                 and progress.selection_reason == "supporting_content_image"
                 and artifact.artifact_id in (parent.selected_artifact_ids or ())
                 and parent.selection_decision == "SELECT"

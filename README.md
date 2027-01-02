@@ -124,5 +124,6 @@ The calendar check contacts Yahoo and the finite Fargate check writes diagnostic
 records. Use the runbook and obtain explicit authorization before live checks.
 
 [Deferred source retries](docs/SOURCE_RETRIES.md) handle eligible SEC failures.
-[Historical 6-K backfill](docs/SIX_K_BACKFILL.md) requires a separately reviewed
+[Release backfill](docs/RELEASE_BACKFILL.md) stores earlier earnings releases without
+announcing them. [Historical 6-K backfill](docs/SIX_K_BACKFILL.md) requires a separately reviewed
 scope. Never widen the live cutoff as a substitute.

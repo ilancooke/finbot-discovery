@@ -549,8 +549,8 @@ aws logs filter-log-events --log-group-name /finbot/finbot-prod \
 ```
 
 Selection logs use `operation=acquisition_selection`,
-`policy_version=earnings-acquisition-v3`, `selection_decision` and stable reason
-(historical logs can show v1/v2).
+`policy_version=earnings-acquisition-v5`, `selection_decision` and stable reason
+(historical logs can show earlier versions).
 `unresolved_items`, `conflicting_items`, `unresolved_exhibit_role` and
 `possible_image_only_content` need review; they are not terminal download failures.
 Clear selected documents can proceed with unresolved attachments omitted.
@@ -565,6 +565,8 @@ Never reset counters, purge reports or force publication. See [failed work](FAIL
 for exclusion proof and preview requirements.
 
 ## Separately authorized operations
+
+Storing earlier earnings releases has its own runbook: [RELEASE_BACKFILL](RELEASE_BACKFILL.md).
 
 Never reset acquisition as routine recovery. A reset can destroy stored data.
 For historical compatibility analysis, consult the [original procedures](https://github.com/ilancooke/finbot-discovery/blob/1960becf85c68fa8eaf1160267e4dcb0c3ae0add/docs/DEPLOYMENT.md)

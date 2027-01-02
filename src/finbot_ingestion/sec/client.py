@@ -190,6 +190,25 @@ class SecClient:
             LOGGER.warning('SEC submissions parsing failed', extra={'operation': 'submissions', 'cik': company.cik, 'ticker': company.ticker, 'error_type': type(exc).__name__, 'error_message': str(exc)})
             raise
 
+    def get_filing_history(self, company, *, start, end, discovered_at):
+        """Filings accepted in [start, end], including SEC's older lists. Operator use only."""
+        from .submissions import older_pages, parse_company_submissions_with_evidence
+        from .urls import older_submissions_url
+        context = {'cik': company.cik, 'ticker': company.ticker}
+        payload = self._json(self._request(company_submissions_url(company.cik), operation='submissions', context=context))
+        observed = list(parse_company_submissions_with_evidence(company, payload, discovered_at=discovered_at))
+        for name in older_pages(payload, start, end):
+            try:
+                url = older_submissions_url(company.cik, name)
+            except ValueError as exc:
+                raise SECDataError(str(exc)) from exc
+            page = self._json(self._request(url, operation='older_submissions', context=context))
+            observed.extend(parse_company_submissions_with_evidence(
+                company, {'filings': {'recent': page}}, discovered_at=discovered_at))
+        unique = {o.filing.accession_number: o for o in observed}
+        return tuple(sorted((o for o in unique.values() if start <= o.filing.filed_at <= end),
+                            key=lambda o: o.filing.filed_at))
+
     @staticmethod
     def _json(result):
         import json

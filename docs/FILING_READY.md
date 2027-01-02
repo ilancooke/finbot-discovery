@@ -55,6 +55,10 @@ null. Every artifact must belong to the envelope's filing and company; artifact
 identity must agree with accession and filename. Preserve canonical S3 URI
 encoding from upstream.
 
+An earnings 8-K with no recognized release lists all its EX-99 documents, which can
+include presentations. Do not assume an EX-99 entry is an earnings release. Rows
+stored by the [release backfill](RELEASE_BACKFILL.md) are never in a notification.
+
 Selected HTML can include supporting JPEG/PNG/GIF artifacts. They use the same
 entry fields and must be stored before readiness; the original HTML's `img src`
 references identify parent documents and page order. Consumers must distinguish

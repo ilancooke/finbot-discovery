@@ -23,6 +23,8 @@ def normalize_artifact_id(value):
 
 
 def work_kind(artifact: Artifact, progress: ArtifactCheckpoint | None = None) -> WorkKind | None:
+    if progress is not None and progress.backfilled_at is not None:
+        return None
     if progress is not None and progress.terminal_at is not None:
         return "DEAD_LETTER" if progress.pending_dead_letter else None
     if artifact.published_at is not None:
@@ -40,6 +42,8 @@ class DynamoDBArtifactRepository(DynamoDBRepository):
     def _validate(item):
         artifact = restore(Artifact, item)
         progress = restore(ArtifactCheckpoint, item)
+        if progress.backfilled_at is not None and (artifact.stored_at is None or artifact.published_at is not None):
+            raise RepositoryConflict("backfilled artifacts are stored and never announced")
         if progress.source_retry is not None and ((progress.source_retry.phase == "resolved") !=
                                                  (artifact.stored_at is not None)):
             raise RepositoryConflict("source retry completion must agree with storage")
@@ -59,6 +63,13 @@ class DynamoDBArtifactRepository(DynamoDBRepository):
         item = {**record(artifact), "revision": 0,
                 "pending_work_kind": "ACQUIRE",
                 "pending_work_sort": pending_sort(artifact.discovered_at, artifact.artifact_id)}
+        return await self._create(item, self._validate, assert_same_artifact)
+
+    async def create_backfilled(self, artifact: Artifact, progress: ArtifactCheckpoint) -> bool:
+        """Insert an already stored historical document that is never pending or announced."""
+        if progress.backfilled_at is None or progress.artifact_id != artifact.artifact_id:
+            raise ValueError("creation requires this artifact's backfill checkpoint")
+        item = {**record(progress), **record(artifact), "revision": 0}
         return await self._create(item, self._validate, assert_same_artifact)
 
     async def get(self, artifact_id: str) -> Artifact | None:
